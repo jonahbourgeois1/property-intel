@@ -1,7 +1,9 @@
 /* Passphrase helpers for the Lane 1 review directory.
    Derives a per-lot AES-GCM key (PBKDF2-SHA256, that lot's salt) and stores it
-   as sessionStorage['safe-aes-v1:' + lot_key], the same slot the reviewer reads.
-   Never logs the passphrase, salt, check token, or raw key. */
+   as localStorage['safe-aes-v1:' + lot_key] (mirrored in the same sessionStorage
+   slot) so one unlock lasts until the reviewer signs out or uses a new browser.
+   Never logs or stores the passphrase, salt, check token, or raw key bytes
+   outside those slots. */
 (function (global) {
   'use strict';
   var HANDOFF_MS = 60000;
@@ -15,6 +17,10 @@
   }
   function sessionName(lotKey) { return 'safe-aes-v1:' + String(lotKey || ''); }
   function handoffName(lotKey) { return 'safe-aes-handoff-v1:' + String(lotKey || ''); }
+  function isUnlockStoreName(name) {
+    name = String(name || '');
+    return name.indexOf('safe-aes-v1:') === 0 || name.indexOf('safe-aes-handoff-v1:') === 0;
+  }
 
   function parseConfig(text) {
     var m = String(text || '').match(/=\s*(\{[\s\S]*\})\s*;?\s*$/);
@@ -35,23 +41,78 @@
     await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, key, u.slice(12));
   }
 
+  function storeGet(store, name) {
+    try { return store.getItem(name); } catch (e) { return null; }
+  }
+  function storeSet(store, name, value) {
+    try { store.setItem(name, value); return true; } catch (e) { return false; }
+  }
+  function storeDel(store, name) {
+    try { store.removeItem(name); } catch (e) {}
+  }
+
+  function readStored(lotKey) {
+    var name = sessionName(lotKey);
+    return storeGet(sessionStorage, name) || storeGet(localStorage, name) || null;
+  }
+
+  function writeStored(lotKey, raw) {
+    var name = sessionName(lotKey);
+    storeSet(localStorage, name, raw);
+    storeSet(sessionStorage, name, raw);
+  }
+
+  function persistExisting() {
+    function keysOf(store) {
+      var i, k, out = [];
+      if (!store) return out;
+      try {
+        for (i = 0; i < store.length; i++) {
+          k = store.key(i);
+          if (k && k.indexOf('safe-aes-v1:') === 0) out.push(k);
+        }
+      } catch (e) {}
+      return out;
+    }
+    keysOf(sessionStorage).forEach(function (k) {
+      var v = storeGet(sessionStorage, k);
+      if (v && !storeGet(localStorage, k)) storeSet(localStorage, k, v);
+    });
+    keysOf(localStorage).forEach(function (k) {
+      var v = storeGet(localStorage, k);
+      if (v && !storeGet(sessionStorage, k)) storeSet(sessionStorage, k, v);
+    });
+  }
+
   async function remember(lotKey, key) {
     var raw = new Uint8Array(await crypto.subtle.exportKey('raw', key));
-    try { sessionStorage.setItem(sessionName(lotKey), tob64(raw)); } catch (e) {}
+    writeStored(lotKey, tob64(raw));
   }
 
   function hasSessionKey(lotKey) {
-    try { return !!sessionStorage.getItem(sessionName(lotKey)); } catch (e) { return false; }
+    persistExisting();
+    return !!readStored(lotKey);
   }
 
   function writeHandoff(lotKey) {
-    var raw;
-    try { raw = sessionStorage.getItem(sessionName(lotKey)); } catch (e) { raw = null; }
+    var raw = readStored(lotKey);
     if (!raw) return false;
-    try {
-      localStorage.setItem(handoffName(lotKey), JSON.stringify({ k: raw, exp: Date.now() + HANDOFF_MS }));
-      return true;
-    } catch (e) { return false; }
+    return storeSet(localStorage, handoffName(lotKey), JSON.stringify({ k: raw, exp: Date.now() + HANDOFF_MS }));
+  }
+
+  function clearAllStored() {
+    function sweep(store) {
+      var i, keys = [];
+      if (!store) return;
+      try {
+        for (i = 0; i < store.length; i++) keys.push(store.key(i));
+      } catch (e) { return; }
+      keys.forEach(function (k) {
+        if (isUnlockStoreName(k)) storeDel(store, k);
+      });
+    }
+    sweep(sessionStorage);
+    sweep(localStorage);
   }
 
   async function unlockConfig(pw, cfg) {
@@ -84,6 +145,9 @@
     remember: remember,
     hasSessionKey: hasSessionKey,
     writeHandoff: writeHandoff,
+    persistExisting: persistExisting,
+    clearAllStored: clearAllStored,
+    readStored: readStored,
     sessionName: sessionName,
     safeFromParam: safeFromParam,
     configUrl: configUrl,
