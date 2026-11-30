@@ -49,6 +49,11 @@ aside nav a.on{background:#24403a;color:#fff}
 aside nav a.on .n{background:#3c7a6f;color:#fff}
 aside nav .navgrp{margin:12px 10px 4px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#7f948d;font-weight:700}
 aside .foot{margin-top:24px;padding:14px 10px 0;border-top:1px solid rgba(255,255,255,.08);font-size:12px;color:#8fa29b;line-height:1.5}
+aside .foot .signout{display:block;margin-top:10px;color:#9fb0aa;background:none;border:0;padding:8px 0;cursor:pointer;font:inherit;font-size:12px;text-align:left;text-decoration:underline;text-underline-offset:2px}
+aside .foot .signout:hover,aside .foot .signout:focus{color:#fff}
+.pagehead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.signout-main{background:none;border:1px solid var(--line);border-radius:8px;color:var(--ink2);padding:6px 10px;cursor:pointer;font:inherit;font-size:13px;white-space:nowrap}
+.signout-main:hover,.signout-main:focus{border-color:var(--accent);color:var(--accent)}
 main{padding:32px 36px 48px;max-width:1080px}
 .eyebrow{font-size:11.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--ink3);font-weight:600}
 .lead{color:var(--ink2);margin:8px 0 0;max-width:720px}
@@ -122,6 +127,7 @@ a.card:focus{outline:2px solid var(--accent);outline-offset:2px}
   .hd{flex-direction:column;align-items:flex-start}
   .pills{justify-content:flex-start}
   #lock input,#lock button{min-height:44px}
+  .signout-main{min-height:44px;padding:8px 12px}
   a.card{padding:16px}
   .dash{padding:14px}
   .dash-stages{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -140,7 +146,7 @@ a.card:focus{outline:2px solid var(--accent);outline-offset:2px}
   <div class="box">
     <div class="eyebrow">SAFE · Pass 1 review</div>
     <h1>Review directory</h1>
-    <p>Enter the passphrase once. It unlocks every Lane 1 report in this tab; opening a report will not ask again.</p>
+    <p>Enter the passphrase once. It unlocks every Lane 1 report in this browser. You will only be asked again in a new browser, or after you lock.</p>
     <form id="lockform" autocomplete="off">
       <input id="pw" type="password" placeholder="Passphrase" autofocus>
       <button type="submit" id="unl">Unlock</button>
@@ -156,13 +162,18 @@ a.card:focus{outline:2px solid var(--accent);outline-offset:2px}
         <div class="navgrp">Directory</div>
         <a class="on" href="./"><span class="n">≡</span> All reports</a>
       </nav>
-      <div class="foot">Counts only. Open a report to review it.</div>
+      <div class="foot">Counts only. Open a report to review it.<button type="button" id="signout" class="signout">Lock / sign out</button></div>
     </div>
   </aside>
   <main>
-    <div class="eyebrow">Lane 1</div>
-    <h1>Review directory</h1>
-    <p class="lead">Each card is one lot. Status shows how far Lane 1 has got. Open a built report in this tab to review it without entering the passphrase again. Counts are cameras placed, zones, regions, and unanswered reviewer questions.</p>
+    <div class="pagehead">
+      <div>
+        <div class="eyebrow">Lane 1</div>
+        <h1>Review directory</h1>
+      </div>
+      <button type="button" id="signout-main" class="signout signout-main">Lock / sign out</button>
+    </div>
+    <p class="lead">Each card is one lot. Status shows how far Lane 1 has got. Open a built report to review it without entering the passphrase again. This browser keeps the unlock until you lock or use a different browser. Counts are cameras placed, zones, regions, and unanswered reviewer questions.</p>
     <section class="dash" id="dash" hidden>
       <div class="dash-head">
         <div>
@@ -191,7 +202,7 @@ a.card:focus{outline:2px solid var(--accent);outline-offset:2px}
 <script>
 window.SAFE_REVIEW_DIRECTORY = {
   "schema": "lane1/review-directory/4",
-  "built_at": "2026-11-30T15:55:48Z",
+  "built_at": "2026-11-30T16:48:53Z",
   "lots": [
     {
       "code": "H1",
@@ -1800,281 +1811,347 @@ window.SAFE_REVIEW_DIRECTORY = {
     {
       "code": "H46",
       "label": "Highlands 46",
-      "lot_key": null,
+      "lot_key": "074b74f8d632",
       "cameras_placed": 0,
       "zones": 0,
       "regions": 0,
       "questions_total": 0,
-      "build_id": null,
-      "built_at": null,
-      "has_site": false,
+      "build_id": "ce2883844ce83941",
+      "built_at": "2026-11-30T15:08:50Z",
+      "has_site": true,
       "deployed": false,
       "live_at": null,
       "gate": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_reviewers",
+        "label": "Awaiting reviewers"
       },
       "status": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_reviewers",
+        "label": "Awaiting reviewers"
       },
-      "steps_done": 0,
+      "steps_done": 11,
       "steps_total": 12,
-      "na_steps": [],
+      "na_steps": [
+        "2",
+        "2b",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
       "nearmap": {
-        "views": 0,
+        "views": 5,
         "views_total": 5,
         "ai": false,
         "scores": false,
-        "mesh": false,
+        "mesh": true,
         "dsm": false
       },
-      "href_live": null,
+      "href_live": "/safe-review/h46/",
       "href_local": null
     },
     {
       "code": "H47",
       "label": "Highlands 47",
-      "lot_key": null,
+      "lot_key": "82f0ed8d2805",
       "cameras_placed": 0,
       "zones": 0,
       "regions": 0,
       "questions_total": 0,
-      "build_id": null,
-      "built_at": null,
-      "has_site": false,
+      "build_id": "558881cda6a78d5c",
+      "built_at": "2026-11-30T15:08:50Z",
+      "has_site": true,
       "deployed": false,
       "live_at": null,
       "gate": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_reviewers",
+        "label": "Awaiting reviewers"
       },
       "status": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_reviewers",
+        "label": "Awaiting reviewers"
       },
-      "steps_done": 0,
+      "steps_done": 11,
       "steps_total": 12,
-      "na_steps": [],
+      "na_steps": [
+        "2",
+        "2b",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
       "nearmap": {
-        "views": 0,
+        "views": 5,
         "views_total": 5,
         "ai": false,
         "scores": false,
-        "mesh": false,
+        "mesh": true,
         "dsm": false
       },
-      "href_live": null,
+      "href_live": "/safe-review/h47/",
       "href_local": null
     },
     {
       "code": "H48",
       "label": "Highlands 48",
-      "lot_key": null,
+      "lot_key": "f902f0278c20",
       "cameras_placed": 0,
       "zones": 0,
       "regions": 0,
       "questions_total": 0,
-      "build_id": null,
-      "built_at": null,
-      "has_site": false,
+      "build_id": "1ebcafd6704df6f5",
+      "built_at": "2026-11-30T15:08:52Z",
+      "has_site": true,
       "deployed": false,
       "live_at": null,
       "gate": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_reviewers",
+        "label": "Awaiting reviewers"
       },
       "status": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_reviewers",
+        "label": "Awaiting reviewers"
       },
-      "steps_done": 0,
+      "steps_done": 11,
       "steps_total": 12,
-      "na_steps": [],
+      "na_steps": [
+        "2",
+        "2b",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
       "nearmap": {
-        "views": 0,
+        "views": 5,
         "views_total": 5,
         "ai": false,
         "scores": false,
-        "mesh": false,
+        "mesh": true,
         "dsm": false
       },
-      "href_live": null,
+      "href_live": "/safe-review/h48/",
       "href_local": null
     },
     {
       "code": "H49",
       "label": "Highlands 49",
-      "lot_key": null,
+      "lot_key": "a0482d7bee03",
       "cameras_placed": 0,
       "zones": 0,
-      "regions": 0,
-      "questions_total": 0,
-      "build_id": null,
-      "built_at": null,
-      "has_site": false,
+      "regions": 417,
+      "questions_total": 16,
+      "build_id": "b94176c18f9b8690",
+      "built_at": "2026-11-30T15:07:10Z",
+      "has_site": true,
       "deployed": false,
       "live_at": null,
       "gate": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_captures",
+        "label": "GIS done, awaiting captures"
       },
       "status": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_captures",
+        "label": "GIS done, awaiting captures"
       },
-      "steps_done": 0,
+      "steps_done": 4,
       "steps_total": 12,
-      "na_steps": [],
+      "na_steps": [
+        "3",
+        "5"
+      ],
       "nearmap": {
-        "views": 0,
+        "views": 5,
         "views_total": 5,
-        "ai": false,
+        "ai": true,
         "scores": false,
-        "mesh": false,
+        "mesh": true,
         "dsm": false
       },
-      "href_live": null,
+      "href_live": "/safe-review/h49/",
       "href_local": null
     },
     {
       "code": "H50",
       "label": "Highlands 50",
-      "lot_key": null,
+      "lot_key": "4b788bcc4e6c",
       "cameras_placed": 0,
       "zones": 0,
       "regions": 0,
       "questions_total": 0,
-      "build_id": null,
-      "built_at": null,
-      "has_site": false,
+      "build_id": "0d650efa00c58c4d",
+      "built_at": "2026-11-30T15:08:50Z",
+      "has_site": true,
       "deployed": false,
       "live_at": null,
       "gate": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_reviewers",
+        "label": "Awaiting reviewers"
       },
       "status": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_reviewers",
+        "label": "Awaiting reviewers"
       },
-      "steps_done": 0,
+      "steps_done": 11,
       "steps_total": 12,
-      "na_steps": [],
+      "na_steps": [
+        "2",
+        "2b",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
       "nearmap": {
-        "views": 0,
+        "views": 5,
         "views_total": 5,
         "ai": false,
         "scores": false,
-        "mesh": false,
+        "mesh": true,
         "dsm": false
       },
-      "href_live": null,
+      "href_live": "/safe-review/h50/",
       "href_local": null
     },
     {
       "code": "H51",
       "label": "Highlands 51",
-      "lot_key": null,
+      "lot_key": "d6950fec9483",
       "cameras_placed": 0,
       "zones": 0,
       "regions": 0,
       "questions_total": 0,
-      "build_id": null,
-      "built_at": null,
-      "has_site": false,
+      "build_id": "3211b093ea12b820",
+      "built_at": "2026-11-30T15:08:50Z",
+      "has_site": true,
       "deployed": false,
       "live_at": null,
       "gate": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_reviewers",
+        "label": "Awaiting reviewers"
       },
       "status": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_reviewers",
+        "label": "Awaiting reviewers"
       },
-      "steps_done": 0,
+      "steps_done": 11,
       "steps_total": 12,
-      "na_steps": [],
+      "na_steps": [
+        "2",
+        "2b",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
       "nearmap": {
-        "views": 0,
+        "views": 5,
         "views_total": 5,
         "ai": false,
         "scores": false,
-        "mesh": false,
+        "mesh": true,
         "dsm": false
       },
-      "href_live": null,
+      "href_live": "/safe-review/h51/",
       "href_local": null
     },
     {
       "code": "H52",
       "label": "Highlands 52",
-      "lot_key": null,
+      "lot_key": "944d867455b8",
       "cameras_placed": 0,
       "zones": 0,
       "regions": 0,
       "questions_total": 0,
-      "build_id": null,
-      "built_at": null,
-      "has_site": false,
+      "build_id": "a09231fa64f79246",
+      "built_at": "2026-11-30T15:08:50Z",
+      "has_site": true,
       "deployed": false,
       "live_at": null,
       "gate": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_reviewers",
+        "label": "Awaiting reviewers"
       },
       "status": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_reviewers",
+        "label": "Awaiting reviewers"
       },
-      "steps_done": 0,
+      "steps_done": 11,
       "steps_total": 12,
-      "na_steps": [],
+      "na_steps": [
+        "2",
+        "2b",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
       "nearmap": {
-        "views": 0,
+        "views": 5,
         "views_total": 5,
         "ai": false,
         "scores": false,
-        "mesh": false,
+        "mesh": true,
         "dsm": false
       },
-      "href_live": null,
+      "href_live": "/safe-review/h52/",
       "href_local": null
     },
     {
       "code": "H53",
       "label": "Highlands 53",
-      "lot_key": null,
+      "lot_key": "6c899c9bd3f0",
       "cameras_placed": 0,
       "zones": 0,
       "regions": 0,
       "questions_total": 0,
-      "build_id": null,
-      "built_at": null,
-      "has_site": false,
+      "build_id": "536c3cc2aaffdbcb",
+      "built_at": "2026-11-30T15:08:52Z",
+      "has_site": true,
       "deployed": false,
       "live_at": null,
       "gate": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_reviewers",
+        "label": "Awaiting reviewers"
       },
       "status": {
-        "key": "not_started",
-        "label": "Not started"
+        "key": "awaiting_reviewers",
+        "label": "Awaiting reviewers"
       },
-      "steps_done": 0,
+      "steps_done": 11,
       "steps_total": 12,
-      "na_steps": [],
+      "na_steps": [
+        "2",
+        "2b",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
       "nearmap": {
-        "views": 0,
+        "views": 5,
         "views_total": 5,
         "ai": false,
         "scores": false,
-        "mesh": false,
+        "mesh": true,
         "dsm": false
       },
-      "href_live": null,
+      "href_live": "/safe-review/h53/",
       "href_local": null
     },
     {
@@ -2124,15 +2201,15 @@ window.SAFE_REVIEW_DIRECTORY = {
   ],
   "progress": {
     "lots": 54,
-    "steps_done": 438,
+    "steps_done": 519,
     "steps_total": 648,
-    "pct": 67.6,
+    "pct": 80.1,
     "stages": [
       {
         "key": "not_started",
         "label": "Not started",
-        "count": 8,
-        "pct": 14.8
+        "count": 0,
+        "pct": 0.0
       },
       {
         "key": "awaiting_gis",
@@ -2143,8 +2220,8 @@ window.SAFE_REVIEW_DIRECTORY = {
       {
         "key": "awaiting_captures",
         "label": "GIS done, awaiting captures",
-        "count": 0,
-        "pct": 0.0
+        "count": 1,
+        "pct": 1.9
       },
       {
         "key": "in_progress",
@@ -2155,8 +2232,8 @@ window.SAFE_REVIEW_DIRECTORY = {
       {
         "key": "awaiting_reviewers",
         "label": "Awaiting reviewers",
-        "count": 46,
-        "pct": 85.2
+        "count": 53,
+        "pct": 98.1
       },
       {
         "key": "signed_off",
@@ -2171,17 +2248,17 @@ window.SAFE_REVIEW_DIRECTORY = {
         {
           "key": "views",
           "label": "Viewer images",
-          "complete": 46,
-          "pct": 85.2,
-          "captured": 230,
+          "complete": 54,
+          "pct": 100.0,
+          "captured": 270,
           "captured_total": 270,
           "extra_views": 1
         },
         {
           "key": "ai",
           "label": "AI four-pack",
-          "complete": 45,
-          "pct": 83.3
+          "complete": 46,
+          "pct": 85.2
         },
         {
           "key": "scores",
@@ -2192,8 +2269,8 @@ window.SAFE_REVIEW_DIRECTORY = {
         {
           "key": "mesh",
           "label": "3D model",
-          "complete": 46,
-          "pct": 85.2
+          "complete": 54,
+          "pct": 100.0
         },
         {
           "key": "dsm",
@@ -2203,8 +2280,8 @@ window.SAFE_REVIEW_DIRECTORY = {
         }
       ],
       "credits": {
-        "total": 17183,
-        "lots": 45
+        "total": 17590,
+        "lots": 46
       }
     }
   }
@@ -2483,11 +2560,27 @@ window.SAFE_REVIEW_DIRECTORY = {
     return false;
   }
 
+  function signOut() {
+    if (Unlock && Unlock.clearAllStored) Unlock.clearAllStored();
+    location.reload();
+  }
+
+  function bindSignOut() {
+    ['signout', 'signout-main'].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el && !el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.addEventListener('click', signOut);
+      }
+    });
+  }
+
   function showDirectory() {
     const lock = document.getElementById('lock');
     const app = document.getElementById('app');
     if (lock) lock.hidden = true;
     if (app) app.classList.add('show');
+    bindSignOut();
     render();
     probe();
   }
@@ -2521,6 +2614,7 @@ window.SAFE_REVIEW_DIRECTORY = {
   }
 
   async function boot() {
+    if (Unlock && Unlock.persistExisting) Unlock.persistExisting();
     if (!unlockableLots().length) {
       showDirectory();
       return;

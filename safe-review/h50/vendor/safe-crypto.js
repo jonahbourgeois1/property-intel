@@ -1,9 +1,10 @@
 /* Shared unlock, ciphertext fetch, and review export for SAFE review sites.
    Per-lot settings come from review-config.js (window.SAFE_REVIEW_CONFIG),
    written by `safe review-build`. The template itself carries no lot data.
-   The derived AES key is kept in sessionStorage so one unlock carries across
-   pages on this origin. Ciphertext is loaded from d/ when served locally,
-   or from cfg.data_live when hosted. */
+   The derived AES key is kept in localStorage (and mirrored in sessionStorage)
+   so one unlock lasts until the reviewer signs out or opens a new browser.
+   Ciphertext is loaded from d/ when served locally, or from cfg.data_live when
+   hosted. The passphrase itself is never stored. */
 (function (global) {
   'use strict';
   var CFG = global.SAFE_REVIEW_CONFIG || {};
@@ -110,10 +111,26 @@
   async function verify() {
     try { await dec(b64(CHECK).buffer); } catch (e) { throw new Error('bad'); }
   }
+  function readStoredKey() {
+    var raw = null;
+    try { raw = sessionStorage.getItem(SS_KEY); } catch (e) { raw = null; }
+    if (raw) return raw;
+    try { raw = localStorage.getItem(SS_KEY); } catch (e) { raw = null; }
+    return raw || null;
+  }
+  function writeStoredKey(raw) {
+    try { localStorage.setItem(SS_KEY, raw); } catch (e) {}
+    try { sessionStorage.setItem(SS_KEY, raw); } catch (e) {}
+  }
+  function clearStoredKey() {
+    try { sessionStorage.removeItem(SS_KEY); } catch (e) {}
+    try { localStorage.removeItem(SS_KEY); } catch (e) {}
+    try { localStorage.removeItem(HANDOFF_KEY); } catch (e) {}
+  }
   async function remember(key) {
     KEY = key;
     var raw = new Uint8Array(await crypto.subtle.exportKey('raw', key));
-    try { sessionStorage.setItem(SS_KEY, tob64(raw)); } catch (e) {}
+    writeStoredKey(tob64(raw));
   }
   async function unlockWithPassword(pw) {
     var key = await derive(pw);
@@ -124,8 +141,7 @@
     return KEY;
   }
   function writeHandoff() {
-    var raw;
-    try { raw = sessionStorage.getItem(SS_KEY); } catch (e) { raw = null; }
+    var raw = readStoredKey();
     if (!raw) return false;
     try {
       localStorage.setItem(HANDOFF_KEY, JSON.stringify({ k: raw, exp: Date.now() + HANDOFF_MS }));
@@ -139,7 +155,7 @@
     try { localStorage.removeItem(HANDOFF_KEY); } catch (e) {}
     try { o = JSON.parse(raw); } catch (e) { return null; }
     if (!o || !o.k || typeof o.exp !== 'number' || Date.now() > o.exp) return null;
-    try { sessionStorage.setItem(SS_KEY, o.k); } catch (e) {}
+    writeStoredKey(o.k);
     return o.k;
   }
   function isNewTabUnlockHref(href) {
@@ -163,15 +179,16 @@
   async function unlockFromSession() {
     var raw;
     consumeHandoff();
-    try { raw = sessionStorage.getItem(SS_KEY); } catch (e) { return false; }
+    raw = readStoredKey();
     if (!raw) return false;
     try {
       KEY = await importRaw(b64(raw));
       await verify();
+      writeStoredKey(raw);
       return true;
     } catch (e) {
       KEY = null;
-      try { sessionStorage.removeItem(SS_KEY); } catch (e2) {}
+      clearStoredKey();
       return false;
     }
   }
@@ -375,8 +392,8 @@
       if (opts.onReady) await opts.onReady();
     }
     if (await unlockFromSession()) { await ready(); return true; }
-    // Same-origin directory already stores this lot's session key after one unlock.
-    // Opening a reviewer under /safe-review/hN/ with no key goes back there.
+    // Same-origin directory already stores this lot's derived key after one unlock.
+    // Opening a reviewer under /safe-review/hN/ with no stored key goes back there.
     // Keep the lock form as a fallback for standalone (local / single-lot) shells.
     if (redirectToDirectory()) return false;
     if (!form) return false;

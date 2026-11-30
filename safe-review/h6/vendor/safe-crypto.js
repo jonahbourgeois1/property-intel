@@ -1,9 +1,10 @@
 /* Shared unlock, ciphertext fetch, and review export for SAFE review sites.
    Per-lot settings come from review-config.js (window.SAFE_REVIEW_CONFIG),
    written by `safe review-build`. The template itself carries no lot data.
-   The derived AES key is kept in sessionStorage so one unlock carries across
-   pages on this origin. Ciphertext is loaded from d/ when served locally,
-   or from cfg.data_live when hosted. */
+   The derived AES key is kept in localStorage (and mirrored in sessionStorage)
+   so one unlock lasts until the reviewer signs out or opens a new browser.
+   Ciphertext is loaded from d/ when served locally, or from cfg.data_live when
+   hosted. The passphrase itself is never stored. */
 (function (global) {
   'use strict';
   var CFG = global.SAFE_REVIEW_CONFIG || {};
@@ -110,10 +111,26 @@
   async function verify() {
     try { await dec(b64(CHECK).buffer); } catch (e) { throw new Error('bad'); }
   }
+  function readStoredKey() {
+    var raw = null;
+    try { raw = sessionStorage.getItem(SS_KEY); } catch (e) { raw = null; }
+    if (raw) return raw;
+    try { raw = localStorage.getItem(SS_KEY); } catch (e) { raw = null; }
+    return raw || null;
+  }
+  function writeStoredKey(raw) {
+    try { localStorage.setItem(SS_KEY, raw); } catch (e) {}
+    try { sessionStorage.setItem(SS_KEY, raw); } catch (e) {}
+  }
+  function clearStoredKey() {
+    try { sessionStorage.removeItem(SS_KEY); } catch (e) {}
+    try { localStorage.removeItem(SS_KEY); } catch (e) {}
+    try { localStorage.removeItem(HANDOFF_KEY); } catch (e) {}
+  }
   async function remember(key) {
     KEY = key;
     var raw = new Uint8Array(await crypto.subtle.exportKey('raw', key));
-    try { sessionStorage.setItem(SS_KEY, tob64(raw)); } catch (e) {}
+    writeStoredKey(tob64(raw));
   }
   async function unlockWithPassword(pw) {
     var key = await derive(pw);
@@ -124,8 +141,7 @@
     return KEY;
   }
   function writeHandoff() {
-    var raw;
-    try { raw = sessionStorage.getItem(SS_KEY); } catch (e) { raw = null; }
+    var raw = readStoredKey();
     if (!raw) return false;
     try {
       localStorage.setItem(HANDOFF_KEY, JSON.stringify({ k: raw, exp: Date.now() + HANDOFF_MS }));
@@ -139,7 +155,7 @@
     try { localStorage.removeItem(HANDOFF_KEY); } catch (e) {}
     try { o = JSON.parse(raw); } catch (e) { return null; }
     if (!o || !o.k || typeof o.exp !== 'number' || Date.now() > o.exp) return null;
-    try { sessionStorage.setItem(SS_KEY, o.k); } catch (e) {}
+    writeStoredKey(o.k);
     return o.k;
   }
   function isNewTabUnlockHref(href) {
@@ -163,15 +179,16 @@
   async function unlockFromSession() {
     var raw;
     consumeHandoff();
-    try { raw = sessionStorage.getItem(SS_KEY); } catch (e) { return false; }
+    raw = readStoredKey();
     if (!raw) return false;
     try {
       KEY = await importRaw(b64(raw));
       await verify();
+      writeStoredKey(raw);
       return true;
     } catch (e) {
       KEY = null;
-      try { sessionStorage.removeItem(SS_KEY); } catch (e2) {}
+      clearStoredKey();
       return false;
     }
   }
@@ -331,10 +348,24 @@
   function directoryHref() {
     try { if (CFG && CFG.directory) return String(CFG.directory); } catch (e) {}
     try {
-      if (/\/safe-review\/h\d+(\/|$)/.test(location.pathname)) return '/safe-review/dir/';
+      if (/\/safe-review\/h\d+(\/|$)/.test(location.pathname)) {
+        try { return new URL('../dir/', location.href).pathname.replace(/\/?$/, '/'); } catch (e2) {}
+        return '/safe-review/dir/';
+      }
     } catch (e) {}
     return '';
   }
+  function bindDirectoryLinks(root) {
+    var href = directoryHref();
+    var nodes = (root || document).querySelectorAll('a.dir-link');
+    for (var i = 0; i < nodes.length; i++) {
+      var a = nodes[i];
+      if (href) { a.setAttribute('href', href); a.removeAttribute('hidden'); }
+      else { a.setAttribute('hidden', ''); }
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { bindDirectoryLinks(); });
+  else bindDirectoryLinks();
   function redirectToDirectory() {
     var dir = directoryHref();
     if (!dir) return false;
@@ -355,13 +386,14 @@
     var err = document.getElementById(opts.err || 'err');
     var lock = document.getElementById(opts.lock || 'lock');
     async function ready() {
+      bindDirectoryLinks();
       if (lock) lock.style.display = 'none';
       applyLotName().catch(function () {});
       if (opts.onReady) await opts.onReady();
     }
     if (await unlockFromSession()) { await ready(); return true; }
-    // Same-origin directory already stores this lot's session key after one unlock.
-    // Opening a reviewer under /safe-review/hN/ with no key goes back there.
+    // Same-origin directory already stores this lot's derived key after one unlock.
+    // Opening a reviewer under /safe-review/hN/ with no stored key goes back there.
     // Keep the lock form as a fallback for standalone (local / single-lot) shells.
     if (redirectToDirectory()) return false;
     if (!form) return false;
@@ -399,18 +431,24 @@
     exportReview: exportReview, requestApproval: requestApproval, sha256Hex: sha256Hex, wireUnlock: wireUnlock, lotInfo: lotInfo, applyLotName: applyLotName,
     progressMsg: progressMsg,
     writeHandoff: writeHandoff, consumeHandoff: consumeHandoff,
-    directoryHref: directoryHref, redirectToDirectory: redirectToDirectory,
+    directoryHref: directoryHref, bindDirectoryLinks: bindDirectoryLinks, redirectToDirectory: redirectToDirectory,
     ANS_KEY: ANS_KEY, PINS_KEY: PINS_KEY, ZONES_KEY: ZONES_KEY, APPROVE_KEY: APPROVE_KEY, REG_KEYS: REG_KEYS
   };
 })(window);
 
-/* Display units. Lot data, JSON and method text stay metric; the viewer shows distances in feet and yards
-   (e.g. "976 ft (325 yd)") and kilometres in miles. Areas (m²) are left as they are. Converted on render:
-   SafeUnits.watch() rewrites distance values in page text, SVG labels and tooltips as nodes are added, except
-   inside [data-metric] (method text) and form fields. Pure formatters are exported for templates and tests. */
+/* Display units. Lot data and JSON stay metric; every user-visible measurement
+   is shown in US customary units. Distances: feet and yards, or miles for km.
+   Areas: sq ft, with acres when the area is at least 0.1 acre. Temperatures: °F.
+   Speeds: mph. Elevation and height: feet. Converted on render: SafeUnits.watch()
+   rewrites values in page text, SVG labels and tooltips as nodes are added, except
+   inside [data-metric] (reserved for source-CRS notes) and form fields. Method text
+   is converted too. Source-resolution units such as m/px and UTM metre CRS labels stay
+   as recorded. Pure formatters are exported for templates and tests. */
 (function (global) {
   'use strict';
   var FT = 1/0.3048, YD = 1/0.9144, MI = 1000/1609.344;
+  var SQFT = 1/(0.3048*0.3048), ACRE = 1/4046.8564224;
+  var KMH_MPH = MI, MS_MPH = 3600/1609.344;
   function num(v) { return typeof v === 'number' ? v : parseFloat(String(v).replace(/,/g, '')); }
   function group(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function ftNum(m) { var f = num(m) * FT; return Math.abs(f) >= 10 ? group(Math.round(f)) : f.toFixed(1); }
@@ -422,12 +460,57 @@
     if (!isFinite(x)) return String(km);
     return (Math.abs(x) < 10 ? x.toFixed(2) : group(Math.round(x))) + ' mi';
   }
-  // value + unit as stored (unit "m" / "km" converts; anything else, e.g. "m²", is returned unchanged)
+  function acStr(ac) {
+    var s = (Math.round(num(ac) * 100) / 100).toFixed(2).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+    return s;
+  }
+  function sqStr(sq) {
+    return Math.abs(sq) >= 10 ? group(Math.round(sq)) : (isFinite(sq) ? sq.toFixed(1) : String(sq));
+  }
+  // Areas: sq ft; add acres at >= 0.1 acre; lead with acres at >= 1 acre.
+  function area(m2) {
+    var sq = num(m2) * SQFT, ac = num(m2) * ACRE;
+    if (!isFinite(sq)) return String(m2);
+    if (Math.abs(ac) >= 1) return acStr(ac) + ' acres (' + sqStr(sq) + ' sq ft)';
+    if (Math.abs(ac) >= 0.1) return sqStr(sq) + ' sq ft (' + acStr(ac) + ' acres)';
+    return sqStr(sq) + ' sq ft';
+  }
+  function fahr(c) {
+    var f = num(c) * 9 / 5 + 32;
+    if (!isFinite(f)) return String(c);
+    return (Math.abs(f) >= 10 ? String(Math.round(f)) : f.toFixed(1)) + ' °F';
+  }
+  function mphFrom(val, factor) {
+    var x = num(val) * factor;
+    if (!isFinite(x)) return String(val);
+    return (Math.abs(x) >= 10 ? String(Math.round(x)) : x.toFixed(1)) + ' mph';
+  }
+  function mphKmh(kmh) { return mphFrom(kmh, KMH_MPH); }
+  function mphMs(ms) { return mphFrom(ms, MS_MPH); }
+  function normUnit(unit) {
+    var k = String(unit || '').trim().toLowerCase().replace(/²/g, '2').replace(/\s+/g, ' ');
+    if (k === 'm' || k === 'metre' || k === 'metres' || k === 'meter' || k === 'meters') return 'm';
+    if (k === 'km' || k === 'kilometre' || k === 'kilometres' || k === 'kilometer' || k === 'kilometers') return 'km';
+    if (k === 'm2' || k === 'sq m' || k === 'sq. m' || k === 'square m' ||
+        k === 'square metre' || k === 'square metres' || k === 'square meter' || k === 'square meters') return 'm2';
+    if (k === 'ha' || k === 'hectare' || k === 'hectares') return 'ha';
+    if (k === 'c' || k === '°c' || k === 'deg c' || k === 'deg. c' || k === 'degree c' ||
+        k === 'degrees c' || k === 'celsius' || k === 'centigrade') return 'C';
+    if (k === 'km/h' || k === 'kmh' || k === 'kph' || k === 'km / h') return 'km/h';
+    if (k === 'm/s' || k === 'mps' || k === 'm / s') return 'm/s';
+    return String(unit || '').trim();
+  }
+  // value + unit as stored (metric units convert; already-US and unknown units pass through)
   function dist(v, unit) {
-    var u = String(unit || '').trim();
+    var u = normUnit(unit);
     if (v === null || v === undefined || v === '') return '';
-    if (u === 'm' || u === 'metres' || u === 'meters') return ftyd(v);
+    if (u === 'm') return ftyd(v);
     if (u === 'km') return mi(v);
+    if (u === 'm2') return area(v);
+    if (u === 'ha') return area(num(v) * 10000);
+    if (u === 'C') return fahr(v);
+    if (u === 'km/h') return mphKmh(v);
+    if (u === 'm/s') return mphMs(v);
     return String(v) + (u ? ' ' + u : '');
   }
   var N = '(\\d[\\d,]*(?:\\.\\d+)?)';
@@ -435,6 +518,11 @@
   var RANGE2 = new RegExp(N + '\\s?(km|m)\\s?[–-]\\s?' + N + '\\s?\\2' + TAIL, 'g');   // 0.5m-2m
   var RANGE = new RegExp(N + '\\s?(?:[–-]|to)\\s?' + N + '\\s?(km|m)' + TAIL, 'g');     // 3–10 m, 2.5 to 4 m
   var ONE = new RegExp(N + '\\s?(km|m)' + TAIL, 'g');
+  var AREA = new RegExp(N + '\\s?(m²|m2|sq\\.?\\s*m|square\\s*met(?:er|re)s?)', 'gi');
+  var HA = new RegExp(N + '\\s?(ha|hectares?)\\b', 'gi');
+  var TEMP = new RegExp(N + '\\s*(?:°|deg(?:ree)?s?\\s*)C\\b', 'gi');
+  var KMH = new RegExp(N + '\\s*(?:km\\s*/\\s*h|kmh|kph)\\b', 'gi');
+  var MS = new RegExp(N + '\\s*m\\s*/\\s*s\\b', 'gi');
   // inside brackets or after >/< (class names such as "(>2m)") feet alone read better than "ft (yd)"
   function tight(str, off, len) { return /[(<>≤≥]\s*$/.test(str.slice(Math.max(0, off - 2), off)) || str[off + len] === ')'; }
   function glued(str, off) { return off > 0 && /[\w.]/.test(str[off - 1]); }  // part of a token such as "gen6m"
@@ -442,10 +530,25 @@
     if (u === 'km') return mi(a).replace(' mi', '') + '–' + mi(b);
     return ftNum(a) + '–' + ftNum(b) + ' ft' + (short ? '' : ' (' + ydNum(a) + '–' + ydNum(b) + ' yd)');
   }
-  // rewrite every metric distance in free text ("129 m", "0.5m-2m", "3–10 m", "1.2 km")
+  // rewrite every metric measurement in free text
   function prose(text) {
     var s = String(text);
-    if (!/\d\s?k?m/.test(s)) return s;
+    if (!/\d/.test(s)) return s;
+    s = s.replace(HA, function (all, a, u, off, str) {
+      return glued(str, off) ? all : area(num(a) * 10000);
+    });
+    s = s.replace(AREA, function (all, a, u, off, str) {
+      return glued(str, off) ? all : area(a);
+    });
+    s = s.replace(TEMP, function (all, a, off, str) {
+      return glued(str, off) ? all : fahr(a);
+    });
+    s = s.replace(KMH, function (all, a, off, str) {
+      return glued(str, off) ? all : mphKmh(a);
+    });
+    s = s.replace(MS, function (all, a, off, str) {
+      return glued(str, off) ? all : mphMs(a);
+    });
     s = s.replace(RANGE2, function (all, a, u, b, off, str) {
       return glued(str, off) ? all : rng(a, b, u, tight(str, off, all.length));
     });
@@ -497,7 +600,7 @@
     };
     if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
   }
-  global.SafeUnits = { ftyd: ftyd, ft: ft, mi: mi, dist: dist, prose: prose, convert: convert, watch: watch,
-    FT: FT, YD: YD, MI: MI };
+  global.SafeUnits = { ftyd: ftyd, ft: ft, mi: mi, area: area, fahr: fahr, mphKmh: mphKmh, mphMs: mphMs,
+    dist: dist, prose: prose, convert: convert, watch: watch, FT: FT, YD: YD, MI: MI, SQFT: SQFT, ACRE: ACRE };
   watch();
 })(window);
