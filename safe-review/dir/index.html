@@ -68,6 +68,9 @@ aside .foot .signout:hover,aside .foot .signout:focus{color:#fff}
 .p2-links .k{font-size:12px;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
 .p2-links a{display:inline-block;padding:6px 12px;border:1px solid var(--accent);border-radius:999px;font-size:13px;font-weight:600;color:var(--accent);text-decoration:none;background:var(--panel)}
 .p2-links a:hover,.p2-links a:focus{background:var(--accent);color:#fff}
+.p2-links .l3k{margin-left:10px}
+.p2-links a.l3{border-color:#8a6d2f;color:#8a6d2f}
+.p2-links a.l3:hover,.p2-links a.l3:focus{background:#8a6d2f;color:#fff}
 .tag.miss{background:var(--missbg);color:var(--miss)}
 #lane1[hidden],#lane2[hidden]{display:none}
 main{padding:32px 36px 48px;max-width:1080px}
@@ -230,7 +233,7 @@ a.card:focus{outline:2px solid var(--accent);outline-offset:2px}
 <script>
 window.SAFE_REVIEW_DIRECTORY = {
   "schema": "lane1/review-directory/6",
-  "built_at": "2026-12-01T15:18:27Z",
+  "built_at": "2026-12-01T17:05:13Z",
   "lots": [
     {
       "code": "H1",
@@ -265,7 +268,8 @@ window.SAFE_REVIEW_DIRECTORY = {
         "dsm": false
       },
       "href_live": "/safe-review/h1/",
-      "href_local": null
+      "href_local": null,
+      "lane3_href": "./h1/lane3/"
     },
     {
       "code": "H2",
@@ -2297,7 +2301,8 @@ window.SAFE_REVIEW_DIRECTORY = {
           "page_set": "restyle",
           "link_label": "Capped 5 (restyle)"
         }
-      ]
+      ],
+      "lane3_href": "./h1/lane3/"
     }
   ],
   "progress": {
@@ -2604,12 +2609,16 @@ window.SAFE_REVIEW_DIRECTORY = {
           '<div class="pills section-pills">' + sectionPills(item.sections) + '</div>' +
           go + '</div>';
       }).join('');
+      const lane3 = lot.lane3_href
+        ? '<div class="variant"><div class="hd"><div><h3>Lane 3</h3><div class="meta">Takeaways and recommendations · 5 per SAFE section</div></div></div>' +
+          '<a class="go" href="' + esc(lot.lane3_href) + '">Open Lane 3 →</a></div>'
+        : '';
       return '<div class="card off">' +
         '<div class="hd"><div><h2>' + esc(lot.code) + ' <span>· ' + esc(lot.label) + '</span></h2>' +
         '<div class="meta">Pass 2 input v' + esc(version) + '</div></div>' +
         '<div class="pills">' + pill('ok', assemble) + '</div></div>' +
         '<div class="pills section-pills">' + sectionPills(lot.sections) + '</div>' +
-        '<div class="variants">' + variants + '</div>' +
+        '<div class="variants">' + variants + lane3 + '</div>' +
         '</div>';
     }).join('');
   }
@@ -2646,15 +2655,19 @@ window.SAFE_REVIEW_DIRECTORY = {
     });
   }
 
-  function pass2Links(code, lotKey) {
+  function pass2Links(code, lotKey, lane3Href) {
     const row = (DATA.lane2 || []).find(function (r) { return r && r.code === code; });
-    if (!row) return '';
-    const links = (row.variants || []).filter(function (v) { return v && v.href_local; }).map(function (v) {
-      return '<a class="p2"' + (lotKey ? ' data-lot-key="' + esc(lotKey) + '"' : '') + ' href="' + esc(v.href_local) + '" title="' + esc(v.label || v.variant) + '">' +
+    const keyAttr = lotKey ? ' data-lot-key="' + esc(lotKey) + '"' : '';
+    const links = ((row && row.variants) || []).filter(function (v) { return v && v.href_local; }).map(function (v) {
+      return '<a class="p2"' + keyAttr + ' href="' + esc(v.href_local) + '" title="' + esc(v.label || v.variant) + '">' +
         esc(v.link_label || v.label || v.variant) + '</a>';
     });
-    if (!links.length) return '';
-    return '<div class="p2-links"><span class="k">Pass 2 pages</span>' + links.join('') + '</div>';
+    let html = links.length ? '<span class="k">Pass 2 pages</span>' + links.join('') : '';
+    if (lane3Href) {
+      html += '<span class="k l3k">Lane 3</span><a class="p2 l3"' + keyAttr + ' href="' + esc(lane3Href) + '" title="Lane 3 takeaways">Lane 3</a>';
+    }
+    if (!html) return '';
+    return '<div class="p2-links">' + html + '</div>';
   }
 
   function render() {
@@ -2719,7 +2732,7 @@ window.SAFE_REVIEW_DIRECTORY = {
         }
       }
       inner += go;
-      const p2 = pass2Links(lot.code, lot.lot_key);
+      const p2 = pass2Links(lot.code, lot.lot_key, lot.lane3_href);
       if (href && p2) return '<div class="card has-p2"><a class="card-main" data-lot-key="' + esc(lot.lot_key || '') + '" href="' + esc(href) + '">' + inner + '</a>' + p2 + '</div>';
       if (p2) return '<div class="card off">' + inner + p2 + '</div>';
       if (href) return '<a class="card" data-lot-key="' + esc(lot.lot_key || '') + '" href="' + esc(href) + '">' + inner + '</a>';
