@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SAFE review · Lane 1 directory</title>
+<title>SAFE review directory</title>
 <style>
 :root{
   --bg:#f5f6f4; --panel:#ffffff; --ink:#1c2321; --ink2:#4a5551; --ink3:#7b8682; --line:#e3e7e4; --line2:#eef1ef;
@@ -54,6 +54,16 @@ aside .foot .signout:hover,aside .foot .signout:focus{color:#fff}
 .pagehead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .signout-main{background:none;border:1px solid var(--line);border-radius:8px;color:var(--ink2);padding:6px 10px;cursor:pointer;font:inherit;font-size:13px;white-space:nowrap}
 .signout-main:hover,.signout-main:focus{border-color:var(--accent);color:var(--accent)}
+.tabs{display:flex;gap:8px;margin-top:18px}
+.tabs button{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;color:var(--ink2);cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.section-pills{justify-content:flex-start;margin-top:12px}
+.variants{display:flex;flex-direction:column;gap:12px;margin-top:4px}
+.variant{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.variant h3{font-size:15px}
+.variant .go{display:inline-block}
+.tag.miss{background:var(--missbg);color:var(--miss)}
+#lane1[hidden],#lane2[hidden]{display:none}
 main{padding:32px 36px 48px;max-width:1080px}
 .eyebrow{font-size:11.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--ink3);font-weight:600}
 .lead{color:var(--ink2);margin:8px 0 0;max-width:720px}
@@ -128,6 +138,7 @@ a.card:focus{outline:2px solid var(--accent);outline-offset:2px}
   .pills{justify-content:flex-start}
   #lock input,#lock button{min-height:44px}
   .signout-main{min-height:44px;padding:8px 12px}
+  .tabs button{min-height:44px}
   a.card{padding:16px}
   .dash{padding:14px}
   .dash-stages{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -146,7 +157,7 @@ a.card:focus{outline:2px solid var(--accent);outline-offset:2px}
   <div class="box">
     <div class="eyebrow">SAFE · Pass 1 review</div>
     <h1>Review directory</h1>
-    <p>Enter the passphrase once. It unlocks every Lane 1 report in this browser. You will only be asked again in a new browser, or after you lock.</p>
+    <p>Enter the passphrase once. It unlocks every Lane 1 report in this browser. You will only be asked again in a new browser, or after you lock. Lane 2 is a separate tab for lots that have a Pass 2 output.</p>
     <form id="lockform" autocomplete="off">
       <input id="pw" type="password" placeholder="Passphrase" autofocus>
       <button type="submit" id="unl">Unlock</button>
@@ -157,10 +168,11 @@ a.card:focus{outline:2px solid var(--accent);outline-offset:2px}
 <div id="app">
   <aside>
     <div class="inner">
-      <div class="brand"><div class="t">SAFE review</div><div class="s">Lane 1 reports</div></div>
+      <div class="brand"><div class="t">SAFE review</div><div class="s">Directory</div></div>
       <nav>
         <div class="navgrp">Directory</div>
-        <a class="on" href="./"><span class="n">≡</span> All reports</a>
+        <a class="on" href="#lane1" data-tab="lane1" id="nav-lane1"><span class="n">1</span> Lane 1</a>
+        <a href="#lane2" data-tab="lane2" id="nav-lane2"><span class="n">2</span> Lane 2</a>
       </nav>
       <div class="foot">Counts only. Open a report to review it.<button type="button" id="signout" class="signout">Lock / sign out</button></div>
     </div>
@@ -168,11 +180,16 @@ a.card:focus{outline:2px solid var(--accent);outline-offset:2px}
   <main>
     <div class="pagehead">
       <div>
-        <div class="eyebrow">Lane 1</div>
+        <div class="eyebrow">SAFE</div>
         <h1>Review directory</h1>
       </div>
       <button type="button" id="signout-main" class="signout signout-main">Lock / sign out</button>
     </div>
+    <div class="tabs" role="tablist" aria-label="Review directory">
+      <button type="button" id="tab-lane1" role="tab" aria-selected="true" aria-controls="lane1" data-tab="lane1">Lane 1</button>
+      <button type="button" id="tab-lane2" role="tab" aria-selected="false" aria-controls="lane2" data-tab="lane2">Lane 2</button>
+    </div>
+    <div id="lane1">
     <p class="lead">Each card is one lot. Status shows how far Lane 1 has got. Open a built report to review it without entering the passphrase again. This browser keeps the unlock until you lock or use a different browser. Counts are cameras placed, zones, regions, and unanswered reviewer questions.</p>
     <section class="dash" id="dash" hidden>
       <div class="dash-head">
@@ -196,13 +213,18 @@ a.card:focus{outline:2px solid var(--accent);outline-offset:2px}
     <p class="note" id="qnote">Open questions are unanswered reviewer questions. If you have already unlocked a report in this browser on this site, the open count updates from those saved answers. Otherwise every question is shown as open. Pre-answers from the data still need a reviewer pick.</p>
     <p class="tally" id="tally"></p>
     <div class="list" id="list"></div>
+    </div>
+    <div id="lane2" hidden>
+      <p class="lead">A lot is listed here after Pass 2 assemble writes an output and a matching sha256 sidecar. Each variant under the lot is the main output or an alternate. The row shows that variant's label, the section check for Security, Assets, Fire, and Environment, and a link to the page when it has been built locally. Security includes access and emergency response. Assets is hazard, concealment, and value.</p>
+      <div class="list" id="lane2-list"><p class="muted" id="lane2-empty">No Pass 2 output yet.</p></div>
+    </div>
   </main>
 </div>
 <script src="vendor/safe-unlock.js"></script>
 <script>
 window.SAFE_REVIEW_DIRECTORY = {
-  "schema": "lane1/review-directory/4",
-  "built_at": "2026-11-30T21:56:14Z",
+  "schema": "lane1/review-directory/6",
+  "built_at": "2026-12-01T01:58:15Z",
   "lots": [
     {
       "code": "H1",
@@ -2133,6 +2155,87 @@ window.SAFE_REVIEW_DIRECTORY = {
       "href_local": null
     }
   ],
+  "lane2": [
+    {
+      "code": "H1",
+      "label": "reference lot",
+      "pass2_input_version": 1,
+      "assemble": {
+        "key": "assembled",
+        "label": "Assembled"
+      },
+      "sections": {
+        "S": {
+          "key": "passed",
+          "label": "Passed"
+        },
+        "A": {
+          "key": "passed",
+          "label": "Passed"
+        },
+        "F": {
+          "key": "passed",
+          "label": "Passed"
+        },
+        "E": {
+          "key": "passed",
+          "label": "Passed"
+        }
+      },
+      "variants": [
+        {
+          "variant": "uncapped",
+          "label": "Assets uncapped (13)",
+          "role": "main",
+          "pass2_input_version": 1,
+          "sections": {
+            "S": {
+              "key": "passed",
+              "label": "Passed"
+            },
+            "A": {
+              "key": "passed",
+              "label": "Passed"
+            },
+            "F": {
+              "key": "passed",
+              "label": "Passed"
+            },
+            "E": {
+              "key": "passed",
+              "label": "Passed"
+            }
+          },
+          "href_local": null
+        },
+        {
+          "variant": "capped5",
+          "label": "Assets capped (5)",
+          "role": "alt",
+          "pass2_input_version": 1,
+          "sections": {
+            "S": {
+              "key": "passed",
+              "label": "Passed"
+            },
+            "A": {
+              "key": "passed",
+              "label": "Passed"
+            },
+            "F": {
+              "key": "passed",
+              "label": "Passed"
+            },
+            "E": {
+              "key": "passed",
+              "label": "Passed"
+            }
+          },
+          "href_local": null
+        }
+      ]
+    }
+  ],
   "progress": {
     "lots": 54,
     "steps_done": 439,
@@ -2396,7 +2499,91 @@ window.SAFE_REVIEW_DIRECTORY = {
     el.textContent = parts.join(' · ');
   }
 
+  const SECTION_NAME = {S: 'Security', A: 'Assets', F: 'Fire', E: 'Environment'};
+
+  function sectionKind(key) {
+    if (key === 'passed') return 'ok';
+    if (key === 'failed' || key === 'refused') return 'miss';
+    if (key === 'upstream') return 'amber';
+    return 'grey';
+  }
+
+  function sectionPills(sections) {
+    sections = sections || {};
+    return ['S', 'A', 'F', 'E'].map(function (name) {
+      const st = sections[name];
+      const title = SECTION_NAME[name] || name;
+      if (!st || !st.label) return pill('grey', name + ' ' + title + ' · Not available');
+      return pill(sectionKind(st.key), name + ' ' + title + ' · ' + st.label);
+    }).join('');
+  }
+
+  function renderLane2() {
+    const el = document.getElementById('lane2-list');
+    if (!el) return;
+    const rows = DATA.lane2 || [];
+    if (!rows.length) {
+      el.innerHTML = '<p class="muted" id="lane2-empty">No Pass 2 output yet.</p>';
+      return;
+    }
+    el.innerHTML = rows.map(function (lot) {
+      const version = lot.pass2_input_version;
+      const assemble = (lot.assemble && lot.assemble.label) || 'Assembled';
+      const variants = (lot.variants || []).map(function (item) {
+        const shown = item.pass2_input_version != null ? item.pass2_input_version : version;
+        const go = item.href_local
+          ? '<a class="go" href="' + esc(item.href_local) + '">Open page</a>'
+          : '<div class="go muted">Page is not built yet</div>';
+        return '<div class="variant">' +
+          '<div class="hd"><div><h3>' + esc(item.label || item.variant) + '</h3>' +
+          '<div class="meta">' + esc(item.variant) + ' · Pass 2 input v' + esc(shown) + '</div></div></div>' +
+          '<div class="pills section-pills">' + sectionPills(item.sections) + '</div>' +
+          go + '</div>';
+      }).join('');
+      return '<div class="card off">' +
+        '<div class="hd"><div><h2>' + esc(lot.code) + ' <span>· ' + esc(lot.label) + '</span></h2>' +
+        '<div class="meta">Pass 2 input v' + esc(version) + '</div></div>' +
+        '<div class="pills">' + pill('ok', assemble) + '</div></div>' +
+        '<div class="pills section-pills">' + sectionPills(lot.sections) + '</div>' +
+        '<div class="variants">' + variants + '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function showTab(which) {
+    const lane2 = which === 'lane2';
+    const panel1 = document.getElementById('lane1');
+    const panel2 = document.getElementById('lane2');
+    if (panel1) panel1.hidden = lane2;
+    if (panel2) panel2.hidden = !lane2;
+    [['tab-lane1', 'nav-lane1', !lane2], ['tab-lane2', 'nav-lane2', lane2]].forEach(function (row) {
+      [row[0], row[1]].forEach(function (id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('on', row[2]);
+        if (el.getAttribute('role') === 'tab') el.setAttribute('aria-selected', row[2] ? 'true' : 'false');
+      });
+    });
+  }
+
+  function initialTab() {
+    try { if (location.hash === '#lane2') return 'lane2'; } catch (e) {}
+    return 'lane1';
+  }
+
+  function bindTabs() {
+    document.querySelectorAll('[data-tab]').forEach(function (el) {
+      if (el.dataset.boundTab) return;
+      el.dataset.boundTab = '1';
+      el.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        showTab(el.getAttribute('data-tab'));
+      });
+    });
+  }
+
   function render() {
+    renderLane2();
     const el = document.getElementById('list');
     const lots = DATA.lots || [];
     renderDashboard(lots);
@@ -2515,6 +2702,8 @@ window.SAFE_REVIEW_DIRECTORY = {
     if (lock) lock.hidden = true;
     if (app) app.classList.add('show');
     bindSignOut();
+    bindTabs();
+    showTab(initialTab());
     render();
     probe();
   }
