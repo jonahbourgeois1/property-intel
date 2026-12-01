@@ -1,4 +1,4 @@
-/* Lane 3 page unlock and render, using the Lane 1 reviewer model:
+/* Takeaways page unlock and render, using the Lane 1 reviewer model:
    PBKDF2-SHA256 (iterations from review-config.js, 600000) and AES-GCM.
    The derived key is read from localStorage/sessionStorage at
    safe-aes-v1:<lot_key>, the slot the directory already fills.
@@ -256,7 +256,7 @@
     var labelEl = document.getElementById('page-label');
     var meta = document.getElementById('meta');
     if (lotLine) lotLine.textContent = view.lot_label || view.lot_code || '';
-    if (labelEl) labelEl.textContent = view.label || 'Lane 3';
+    if (labelEl) labelEl.textContent = view.label || 'Takeaways';
     if (meta) meta.textContent = 'Takeaways and recommendations · 5 per SAFE section · built ' + String(view.built_at || '').slice(0, 10);
     var sections = view.sections || {};
     TABS.forEach(function (t) {
@@ -374,7 +374,7 @@
     });
     var foot = document.getElementById('foot');
     var shaLine = Object.keys(view.drafts_sha_short || {}).map(function (k) { return k + ' ' + view.drafts_sha_short[k]; }).join(' · ');
-    if (foot) foot.textContent = 'SAFE · Security, Assets, Fire, Environment · Lane 3 takeaways, drawn from Lanes 1-2' + (shaLine ? ' · drafts ' + shaLine : '');
+    if (foot) foot.textContent = 'SAFE · Security, Assets, Fire, Environment · ' + (view.label || 'Takeaways') + ', drawn from Lanes 1-2' + (shaLine ? ' · drafts ' + shaLine : '');
     var zbox = document.getElementById('zoom');
     if (zbox) zbox.addEventListener('click', function () { zbox.classList.remove('on'); zbox.textContent = ''; });
     global.addEventListener('hashchange', function () { show(String(location.hash || '').slice(1), false); });

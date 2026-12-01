@@ -3,8 +3,8 @@ window.SAFE_REVIEW_CONFIG = {
  "lot_key": "a2ef91dd66ac",
  "salt": "zSXnotE4tAr80QXNMHbJEw==",
  "iter": 600000,
- "check": "lu1Hbfuwbyv7Ziqe663YpWU4qEP8anAX6Tqn5Kpniond74GU3oEUHXoK",
+ "check": "9DO1nFxzjL/BWVqehOJR3S1CQBZVVlua5tGWO8M1t1dCxEff2Hqw+B6N",
  "data_base": "d/",
  "data_live": "",
- "build": "38bd26ec420ba26e"
+ "build": "2f74c17f72f57e8a"
 };
