@@ -5,61 +5,118 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'none'; base-uri 'none'; form-action 'none'">
-<title>SAFE review</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src blob:; base-uri 'none'; form-action 'none'">
+<title>SAFE · Pass 2 · Assets capped (5) · alternate, owner decision open</title>
 <style>
 :root{
-  --bg:#f5f6f4; --panel:#ffffff; --ink:#1c2321; --ink2:#4a5551; --ink3:#7b8682; --line:#e3e7e4; --line2:#eef1ef;
-  --accent:#1f5f57; --accent2:#e6f0ee; --amber:#a35d05; --amberbg:#fff4df;
-  --miss:#8a3b3b; --ok:#2f7a4a; --okbg:#e8f4ec;
-  --shadow:0 1px 2px rgba(20,30,25,.05),0 4px 14px rgba(20,30,25,.05);
-  --r:12px;
+  --bg:#0f0f0e; --bg2:#181816; --bg3:#1b1a18; --ink:#ece8df; --ink2:#d6d1c6; --mut:#a9a396; --gold:#C9A96E; --line:#2c2b27; --line2:#22211e;
+  --s:#5B8DC9; --a:#C9A96E; --f:#D9824A; --e:#6B9A6B; --miss:#e07a6e;
+  --serif:"Cormorant Garamond",Georgia,"Times New Roman",serif;
+  --sans:"Jost","Helvetica Neue",Arial,sans-serif;
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
-h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.01em}
-#lock{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(160deg,#eef3f1,#f7f5ef)}
-#lock .box{width:100%;max-width:420px;background:#fff;border-radius:16px;box-shadow:0 10px 40px rgba(20,40,30,.12);padding:34px 34px 28px}
-#lock .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--ink3)}
-#lock h1{font-size:24px;margin:6px 0 4px}
-#lock p{color:var(--ink2);margin:0 0 20px;font-size:14px}
-#lock input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:15px;outline:none}
-#lock input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent2)}
-#lock button{margin-top:12px;width:100%;padding:12px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer}
+html{scroll-behavior:smooth}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans)}
+h1,h2,h3,.eyebrow{font-family:var(--serif);font-weight:500;letter-spacing:.14em;text-transform:uppercase;margin:0}
+.w{max-width:1320px;margin:0 auto;padding:0 28px}
+/* lock */
+#lock{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--bg)}
+#lock .box{width:100%;max-width:440px;background:var(--bg2);border:1px solid var(--line);border-top:3px solid var(--gold);padding:34px 34px 28px}
+#lock .band{margin:-34px -34px 26px}
+#lock .eyebrow{color:var(--gold);font-size:14px;letter-spacing:.3em}
+#lock h1{font-size:24px;margin:8px 0 6px;font-weight:400;line-height:1.2}
+#lock p{color:var(--mut);margin:0 0 20px;font-size:14px}
+#lock input{width:100%;padding:12px 14px;border:1px solid var(--line);background:#121211;color:var(--ink);font:15px var(--sans);outline:none}
+#lock input:focus{border-color:var(--gold)}
+#lock button{margin-top:12px;width:100%;padding:12px;border:1px solid var(--gold);background:transparent;color:var(--gold);font:500 13px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
+#lock button:hover{background:#1f1d19}
 #lock button:disabled{opacity:.65;cursor:wait}
 #lock .err{color:var(--miss);font-size:13px;min-height:20px;margin-top:8px}
 #lock[hidden]{display:none}
-#app{display:none;max-width:880px;margin:0 auto;padding:32px 20px 64px}
+/* app */
+#app{display:none}
 #app.show{display:block}
-.eyebrow{font-size:11.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--ink3);font-weight:600}
-#lot-line{text-transform:none;letter-spacing:.04em}
-.meta{color:var(--ink2);margin:8px 0 0;font-size:14px}
-.meta code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);background:var(--line2);padding:1px 6px;border-radius:6px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px;margin-top:16px}
-.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px}
-.count{background:#fafbfa;border:1px solid var(--line2);border-radius:10px;padding:10px 12px}
-.count .n{font-size:22px;font-weight:650;letter-spacing:-.02em;line-height:1.15}
-.count .k{font-size:12px;color:var(--ink2);margin-top:2px}
-.section h2{font-size:18px}
-.section .note{color:var(--ink2);font-size:13px;margin:4px 0 0}
-.finding{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
-.finding h3{font-size:16px}
-.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.tag{display:inline-flex;align-items:center;font-size:11.5px;color:var(--ink2);background:var(--line2);border-radius:999px;padding:2px 8px}
-.tag.high{background:var(--okbg);color:var(--ok)}
-.tag.medium{background:var(--amberbg);color:var(--amber)}
-.tag.low{background:var(--line2);color:var(--ink2)}
-.finding p,.question{margin:8px 0 0;white-space:pre-wrap}
-.questions{margin:14px 0 0;padding:0;list-style:none}
-.questions li{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
-.empty{color:var(--ink3);margin:10px 0 0}
+.role{background:#26221a;color:var(--gold);text-align:center;font:600 12px/1.4 var(--sans);letter-spacing:.14em;text-transform:uppercase;padding:8px;border-bottom:1px solid var(--line)}
+.role:empty{display:none}
+.top{text-align:center;padding:44px 0 18px}
+.top .eyebrow{color:var(--gold);font-size:15px;letter-spacing:.3em}
+#lot-line{text-transform:none;letter-spacing:.12em}
+.top h1{font-size:clamp(30px,4.6vw,52px);margin:10px 0 12px;font-weight:400;line-height:1.1}
+.meta{color:var(--mut);font-size:14px;letter-spacing:.04em;margin:0}
+.meta i{color:var(--gold);font-style:normal;padding:0 6px}
+.meta code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink2)}
+.tabbar{position:sticky;top:0;z-index:20;background:rgba(15,15,14,.96);border-bottom:1px solid var(--line)}
+.band{display:flex;height:4px}.band i{flex:1}.band .s{background:var(--s)}.band .a{background:var(--a)}.band .f{background:var(--f)}.band .e{background:var(--e)}
+.prim{display:grid;grid-template-columns:repeat(5,1fr)}
+.tab{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:16px 8px;border-right:1px solid var(--line);border-bottom:3px solid transparent;font:500 13px/1.2 var(--sans);letter-spacing:.12em;text-transform:uppercase;text-align:center}
+.tab:last-child{border-right:0}
+.tab:hover,.tab.on{background:var(--bg3)}
+.tab.on{border-bottom-color:var(--c,var(--gold))}
+.tab .k{font:600 11px/1 var(--sans);color:var(--c,var(--gold))}
+.tab .n{font-size:11px;color:var(--mut)}
+.page{display:none;padding:12px 0 64px}
+.page.on{display:block}
+h2{font-size:clamp(22px,2.6vw,30px);text-align:center;margin:36px 0 22px;font-weight:400}
+h2:after{content:"";display:block;width:56px;height:1px;background:var(--c,var(--gold));margin:14px auto 0}
+h3{font-size:18px;margin:0 0 10px;font-weight:500}
+.lede{max-width:900px;margin:-6px auto 22px;text-align:center;color:var(--mut);font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:8px 0 24px}
+.kpi{all:unset;box-sizing:border-box;cursor:pointer;background:var(--bg2);border:1px solid var(--line);border-top:3px solid var(--c,var(--gold));padding:16px 18px}
+.kpi:hover{background:var(--bg3)}
+.kpi b{display:block;font:400 38px/1.1 var(--serif);color:var(--c,var(--gold))}
+.kpi span{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.kpi p{margin:6px 0 0;font-size:13px;color:var(--ink2)}
+.card{background:var(--bg2);border:1px solid var(--line);padding:20px 22px;margin-bottom:18px}
+.card .sub{color:var(--mut);font-size:13px;margin:-4px 0 14px}
+.bar{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:13px}
+.bar .l{flex:0 0 190px;color:var(--ink2)}
+.bar .t{flex:1;height:18px;background:#121211;border:1px solid var(--line)}
+.bar .t i{display:block;height:100%;background:var(--gold)}
+.bar .n{flex:0 0 46px;text-align:right;font-weight:600}
+.split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+.split.solo{grid-template-columns:1fr}
+.mapcol{position:sticky;top:72px}
+.split.solo .mapcol{display:none}
+figure{margin:0}
+.frame{background:#121211;border:1px solid var(--line);padding:6px}
+.frame img{display:block;width:100%;height:auto;cursor:zoom-in}
+figcaption{color:var(--mut);font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:8px 2px 0}
+.syn{border-left:3px solid var(--c);background:var(--bg2);padding:14px 16px;margin:0 0 12px}
+.syn h3{display:flex;align-items:center;gap:10px;font-size:17px;margin:0 0 4px;cursor:pointer}
+.syn .note{color:var(--mut);font-size:13px;margin:0 0 8px}
+.syn ul{margin:0;padding-left:18px;color:var(--ink2);font-size:14px}
+.syn li{margin:2px 0}
+.syn .empty{margin:0}
+.safe{display:inline-block;font:600 10px/1 Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:4px 7px;border:1px solid var(--c);color:var(--c)}
+.finding{background:var(--bg2);border:1px solid var(--line);border-top:3px solid var(--c);padding:18px 20px;margin-bottom:14px}
+.finding h3{font-size:17px;letter-spacing:.1em}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.tag{display:inline-block;font:600 10px/1 Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:4px 7px;border:1px solid var(--line);color:var(--mut)}
+.tag.high{border-color:#5f8f62;color:#8fc292}
+.tag.medium{border-color:#9a7a3f;color:var(--gold)}
+.tag.low{border-color:var(--line);color:var(--mut)}
+.finding p,.question{margin:0;white-space:pre-wrap;color:var(--ink2);font-size:15px}
+.qs{border-left:3px solid var(--c,var(--gold));background:var(--bg2);padding:14px 18px;margin:18px 0 0}
+.qs h3{font-size:16px}
+.questions{margin:0;padding:0;list-style:none}
+.questions li{border-top:1px solid var(--line2);padding-top:10px;margin-top:10px}
+.questions li:first-child{border-top:0;margin-top:0;padding-top:0}
+.questions .tag{margin-bottom:6px}
+.empty{color:var(--mut);font-style:italic;margin:10px 0 0}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.ft{border-top:1px solid var(--line);margin-top:24px;padding:24px 0 40px;text-align:center;color:var(--mut);font-size:13px}
+#zoom{position:fixed;inset:0;z-index:50;background:rgba(8,8,7,.94);display:none;align-items:center;justify-content:center;padding:24px;cursor:zoom-out}
+#zoom.on{display:flex}
+#zoom img{max-width:100%;max-height:100%;border:1px solid var(--line)}
+@media(max-width:900px){.split{grid-template-columns:1fr}.mapcol{position:static}.prim{grid-template-columns:repeat(3,1fr)}.bar .l{flex-basis:140px}}
 </style>
 </head>
 <body>
 <div id="lock">
   <div class="box">
+    <div class="band"><i class="s"></i><i class="a"></i><i class="f"></i><i class="e"></i></div>
     <div class="eyebrow">SAFE · Pass 2</div>
-    <h1>Review page</h1>
+    <h1>Assets capped (5) · alternate, owner decision open</h1>
     <p>Enter the passphrase. A browser that already unlocked this lot's Lane 1 report opens the page directly.</p>
     <form id="lockform" autocomplete="off">
       <input id="pw" type="password" placeholder="Passphrase" autofocus>
@@ -69,13 +126,21 @@ h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.01em}
   </div>
 </div>
 <div id="app">
-  <div class="eyebrow" id="lot-line"></div>
-  <h1 id="page-label"></h1>
-  <p class="meta" id="meta"></p>
-  <section class="card" id="assumptions"></section>
-  <div id="sections"></div>
+  <div class="role" id="role-line"></div>
+  <nav class="tabbar" aria-label="Sections">
+    <div class="band"><i class="s"></i><i class="a"></i><i class="f"></i><i class="e"></i></div>
+    <div class="prim" id="tabs" role="tablist"></div>
+  </nav>
+  <header class="top w">
+    <div class="eyebrow" id="lot-line"></div>
+    <h1 id="page-label"></h1>
+    <p class="meta" id="meta"></p>
+  </header>
+  <main class="w" id="pages"></main>
+  <footer class="ft w" id="foot"></footer>
 </div>
-<script src="review-config.js?v=3e3e7119ea917883"></script>
-<script src="vendor/pass2-unlock.js?v=3e3e7119ea917883"></script>
+<div id="zoom"></div>
+<script src="review-config.js?v=8765be8ca4fbc868"></script>
+<script src="vendor/pass2-unlock.js?v=8765be8ca4fbc868"></script>
 </body>
 </html>
