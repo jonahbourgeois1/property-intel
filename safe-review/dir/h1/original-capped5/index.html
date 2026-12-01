@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'none'; base-uri 'none'; form-action 'none'">
+<title>SAFE review</title>
+<style>
+:root{
+  --bg:#f5f6f4; --panel:#ffffff; --ink:#1c2321; --ink2:#4a5551; --ink3:#7b8682; --line:#e3e7e4; --line2:#eef1ef;
+  --accent:#1f5f57; --accent2:#e6f0ee; --amber:#a35d05; --amberbg:#fff4df;
+  --miss:#8a3b3b; --ok:#2f7a4a; --okbg:#e8f4ec;
+  --shadow:0 1px 2px rgba(20,30,25,.05),0 4px 14px rgba(20,30,25,.05);
+  --r:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.01em}
+#lock{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(160deg,#eef3f1,#f7f5ef)}
+#lock .box{width:100%;max-width:420px;background:#fff;border-radius:16px;box-shadow:0 10px 40px rgba(20,40,30,.12);padding:34px 34px 28px}
+#lock .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--ink3)}
+#lock h1{font-size:24px;margin:6px 0 4px}
+#lock p{color:var(--ink2);margin:0 0 20px;font-size:14px}
+#lock input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:15px;outline:none}
+#lock input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent2)}
+#lock button{margin-top:12px;width:100%;padding:12px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer}
+#lock button:disabled{opacity:.65;cursor:wait}
+#lock .err{color:var(--miss);font-size:13px;min-height:20px;margin-top:8px}
+#lock[hidden]{display:none}
+#app{display:none;max-width:880px;margin:0 auto;padding:32px 20px 64px}
+#app.show{display:block}
+.eyebrow{font-size:11.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--ink3);font-weight:600}
+#lot-line{text-transform:none;letter-spacing:.04em}
+.meta{color:var(--ink2);margin:8px 0 0;font-size:14px}
+.meta code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);background:var(--line2);padding:1px 6px;border-radius:6px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px;margin-top:16px}
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px}
+.count{background:#fafbfa;border:1px solid var(--line2);border-radius:10px;padding:10px 12px}
+.count .n{font-size:22px;font-weight:650;letter-spacing:-.02em;line-height:1.15}
+.count .k{font-size:12px;color:var(--ink2);margin-top:2px}
+.section h2{font-size:18px}
+.section .note{color:var(--ink2);font-size:13px;margin:4px 0 0}
+.finding{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.finding h3{font-size:16px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tag{display:inline-flex;align-items:center;font-size:11.5px;color:var(--ink2);background:var(--line2);border-radius:999px;padding:2px 8px}
+.tag.high{background:var(--okbg);color:var(--ok)}
+.tag.medium{background:var(--amberbg);color:var(--amber)}
+.tag.low{background:var(--line2);color:var(--ink2)}
+.finding p,.question{margin:8px 0 0;white-space:pre-wrap}
+.questions{margin:14px 0 0;padding:0;list-style:none}
+.questions li{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.empty{color:var(--ink3);margin:10px 0 0}
+</style>
+</head>
+<body>
+<div id="lock">
+  <div class="box">
+    <div class="eyebrow">SAFE · Pass 2</div>
+    <h1>Review page</h1>
+    <p>Enter the passphrase. A browser that already unlocked this lot's Lane 1 report opens the page directly.</p>
+    <form id="lockform" autocomplete="off">
+      <input id="pw" type="password" placeholder="Passphrase" autofocus>
+      <button type="submit" id="unl">Unlock</button>
+      <div class="err" id="err"></div>
+    </form>
+  </div>
+</div>
+<div id="app">
+  <div class="eyebrow" id="lot-line"></div>
+  <h1 id="page-label"></h1>
+  <p class="meta" id="meta"></p>
+  <section class="card" id="assumptions"></section>
+  <div id="sections"></div>
+</div>
+<script src="review-config.js?v=3e3e7119ea917883"></script>
+<script src="vendor/pass2-unlock.js?v=3e3e7119ea917883"></script>
+</body>
+</html>
