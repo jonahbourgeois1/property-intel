@@ -59,6 +59,9 @@ aside .foot .signout:hover,aside .foot .signout:focus{color:#fff}
 .tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .section-pills{justify-content:flex-start;margin-top:12px}
 .variants{display:flex;flex-direction:column;gap:12px;margin-top:4px}
+.variant-group{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.variant-group .versions-k{font-size:12px;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em;margin:0 0 4px}
+.variant-group .variant{margin-top:8px}
 .variant{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .variant h3{font-size:15px}
 .variant .go{display:inline-block}
@@ -168,7 +171,7 @@ a.card:focus{outline:2px solid var(--accent);outline-offset:2px}
   <div class="box">
     <div class="eyebrow">SAFE · Pass 1 review</div>
     <h1>Review directory</h1>
-    <p>Enter the passphrase once. It unlocks every Lane 1 report in this browser. You will only be asked again in a new browser, or after you lock. Lane 2 is a separate tab for lots that have a Pass 2 output.</p>
+    <p>Enter the passphrase once. It unlocks every Lane 1 report in this browser. You will only be asked again in a new browser, or after you lock. The takeaways page lives on its own tab, and the property canvas has a tab beside it.</p>
     <form id="lockform" autocomplete="off">
       <input id="pw" type="password" placeholder="Passphrase" autofocus>
       <button type="submit" id="unl">Unlock</button>
@@ -184,6 +187,7 @@ a.card:focus{outline:2px solid var(--accent);outline-offset:2px}
         <div class="navgrp">Directory</div>
         <a class="on" href="#lane1" data-tab="lane1" id="nav-lane1"><span class="n">1</span> Lane 1</a>
         <a href="#lane2" data-tab="lane2" id="nav-lane2"><span class="n">2</span> Lane 2</a>
+        <a href="#lane3" data-tab="lane3" id="nav-lane3"><span class="n">3</span> Lane 3</a>
       </nav>
       <div class="foot">Counts only. Open a report to review it.<button type="button" id="signout" class="signout">Lock / sign out</button></div>
     </div>
@@ -199,6 +203,7 @@ a.card:focus{outline:2px solid var(--accent);outline-offset:2px}
     <div class="tabs" role="tablist" aria-label="Review directory">
       <button type="button" id="tab-lane1" role="tab" aria-selected="true" aria-controls="lane1" data-tab="lane1">Lane 1</button>
       <button type="button" id="tab-lane2" role="tab" aria-selected="false" aria-controls="lane2" data-tab="lane2">Lane 2</button>
+      <button type="button" id="tab-lane3" role="tab" aria-selected="false" aria-controls="lane3" data-tab="lane3">Lane 3</button>
     </div>
     <div id="lane1">
     <p class="lead">Each card is one lot. Status shows how far Lane 1 has got. Open a built report to review it without entering the passphrase again. This browser keeps the unlock until you lock or use a different browser. Counts are cameras placed, zones, regions, and unanswered reviewer questions.</p>
@@ -226,8 +231,12 @@ a.card:focus{outline:2px solid var(--accent);outline-offset:2px}
     <div class="list" id="list"></div>
     </div>
     <div id="lane2" hidden>
-      <p class="lead">A lot is listed here after Pass 2 assemble writes an output and a matching sha256 sidecar. Each variant under the lot is the main output or an alternate. The row shows that variant's label, the section check for Security, Assets, Fire, and Environment, and a link to the page when it has been built locally. Security includes access and emergency response. Assets is hazard, concealment, and value.</p>
-      <div class="list" id="lane2-list"><p class="muted" id="lane2-empty">No Pass 2 output yet.</p></div>
+      <p class="lead">Lane 2 is the takeaways and recommendations page for a lot. It is listed first. Earlier Pass 2 page versions, when they were built, are grouped under Earlier versions. Security includes access and emergency response. Assets is hazard, concealment, and value.</p>
+      <div class="list" id="lane2-list"><p class="muted" id="lane2-empty">No Lane 2 takeaways page yet.</p></div>
+    </div>
+    <div id="lane3" hidden>
+      <p class="lead">Lane 3 is the property canvas for a lot: cameras, alarm devices, logged assets, reviewed regions and takeaways drawn on the Lane 1 vertical.</p>
+      <div class="list" id="lane3-list"><p class="muted" id="lane3-empty">No Lane 3 property canvas yet.</p></div>
     </div>
   </main>
 </div>
@@ -2395,7 +2404,7 @@ window.SAFE_REVIEW_DIRECTORY = {
       }
     }
   },
-  "lane3_label": "Pass 2 (takeaways)"
+  "lane3_label": "Lane 2 (takeaways)"
 };
 </script>
 <script>
@@ -2597,7 +2606,7 @@ window.SAFE_REVIEW_DIRECTORY = {
     if (!el) return;
     const rows = DATA.lane2 || [];
     if (!rows.length) {
-      el.innerHTML = '<p class="muted" id="lane2-empty">No Pass 2 output yet.</p>';
+      el.innerHTML = '<p class="muted" id="lane2-empty">No Lane 2 takeaways page yet.</p>';
       return;
     }
     el.innerHTML = rows.map(function (lot) {
@@ -2619,38 +2628,39 @@ window.SAFE_REVIEW_DIRECTORY = {
         ? '<div class="variant"><div class="hd"><div><h3>' + esc(l3name) + '</h3><div class="meta">Takeaways and recommendations · 5 per SAFE section</div></div></div>' +
           '<a class="go" href="' + esc(lot.lane3_href) + '">Open ' + esc(l3name) + ' →</a></div>'
         : '';
-      const pass3 = lot.pass3_href
-        ? '<div class="variant"><div class="hd"><div><h3>Pass 3 (final)</h3><div class="meta">Property canvas · every device, logged asset and takeaway on the image</div></div></div>' +
-          '<a class="go" href="' + esc(lot.pass3_href) + '">Open Pass 3 (final) →</a></div>'
+      const earlier = variants
+        ? '<div class="variant-group"><h3 class="versions-k">Earlier versions</h3>' + variants + '</div>'
         : '';
       return '<div class="card off">' +
         '<div class="hd"><div><h2>' + esc(lot.code) + ' <span>· ' + esc(lot.label) + '</span></h2>' +
         '<div class="meta">Pass 2 input v' + esc(version) + '</div></div>' +
         '<div class="pills">' + pill('ok', assemble) + '</div></div>' +
         '<div class="pills section-pills">' + sectionPills(lot.sections) + '</div>' +
-        '<div class="variants">' + variants + lane3 + pass3 + '</div>' +
+        '<div class="variants">' + lane3 + earlier + '</div>' +
         '</div>';
     }).join('');
   }
 
   function showTab(which) {
-    const lane2 = which === 'lane2';
-    const panel1 = document.getElementById('lane1');
-    const panel2 = document.getElementById('lane2');
-    if (panel1) panel1.hidden = lane2;
-    if (panel2) panel2.hidden = !lane2;
-    [['tab-lane1', 'nav-lane1', !lane2], ['tab-lane2', 'nav-lane2', lane2]].forEach(function (row) {
-      [row[0], row[1]].forEach(function (id) {
-        const el = document.getElementById(id);
+    if (which !== 'lane1' && which !== 'lane2' && which !== 'lane3') which = 'lane1';
+    ['lane1', 'lane2', 'lane3'].forEach(function (id) {
+      const panel = document.getElementById(id);
+      if (panel) panel.hidden = id !== which;
+      ['tab-' + id, 'nav-' + id].forEach(function (nid) {
+        const el = document.getElementById(nid);
         if (!el) return;
-        el.classList.toggle('on', row[2]);
-        if (el.getAttribute('role') === 'tab') el.setAttribute('aria-selected', row[2] ? 'true' : 'false');
+        const on = which === id;
+        el.classList.toggle('on', on);
+        if (el.getAttribute('role') === 'tab') el.setAttribute('aria-selected', on ? 'true' : 'false');
       });
     });
   }
 
   function initialTab() {
-    try { if (location.hash === '#lane2') return 'lane2'; } catch (e) {}
+    try {
+      if (location.hash === '#lane2') return 'lane2';
+      if (location.hash === '#lane3') return 'lane3';
+    } catch (e) {}
     return 'lane1';
   }
 
@@ -2667,30 +2677,55 @@ window.SAFE_REVIEW_DIRECTORY = {
 
   function lane3Label() {
     const name = DATA && DATA.lane3_label;
-    return name ? String(name) : 'Takeaways';
+    return name ? String(name) : 'Lane 2 (takeaways)';
   }
 
   function pass2Links(code, lotKey, lane3Href, pass3Href) {
     const row = (DATA.lane2 || []).find(function (r) { return r && r.code === code; });
     const keyAttr = lotKey ? ' data-lot-key="' + esc(lotKey) + '"' : '';
-    const links = ((row && row.variants) || []).filter(function (v) { return v && v.href_local; }).map(function (v) {
+    const earlier = ((row && row.variants) || []).filter(function (v) { return v && v.href_local; }).map(function (v) {
       return '<a class="p2"' + keyAttr + ' href="' + esc(v.href_local) + '" title="' + esc(v.label || v.variant) + '">' +
         esc(v.link_label || v.label || v.variant) + '</a>';
     });
-    let html = links.length ? '<span class="k">Pass 2 pages</span>' + links.join('') : '';
+    let html = '';
     if (lane3Href) {
       const l3name = lane3Label();
-      html += '<span class="k l3k">' + esc(l3name) + '</span><a class="p2 l3"' + keyAttr + ' href="' + esc(lane3Href) + '" title="' + esc(l3name) + '">' + esc(l3name) + '</a>';
+      html += '<span class="k">' + esc(l3name) + '</span><a class="p2 l3"' + keyAttr + ' href="' + esc(lane3Href) + '" title="' + esc(l3name) + '">' + esc(l3name) + '</a>';
+    }
+    if (earlier.length) {
+      html += '<span class="k l3k">Earlier versions</span>' + earlier.join('');
     }
     if (pass3Href) {
-      html += '<span class="k l3k">Pass 3</span><a class="p2 p3"' + keyAttr + ' href="' + esc(pass3Href) + '" title="Pass 3 property canvas">Pass 3 (final)</a>';
+      html += '<span class="k l3k">Lane 3</span><a class="p2 p3"' + keyAttr + ' href="' + esc(pass3Href) + '" title="Lane 3 property canvas">Lane 3 (property canvas)</a>';
     }
     if (!html) return '';
     return '<div class="p2-links">' + html + '</div>';
   }
 
+  function renderLane3() {
+    const el = document.getElementById('lane3-list');
+    if (!el) return;
+    const rows = (DATA.lots || []).filter(function (lot) { return lot && lot.pass3_href; });
+    if (!rows.length) {
+      el.innerHTML = '<p class="muted" id="lane3-empty">No Lane 3 property canvas yet.</p>';
+      return;
+    }
+    el.innerHTML = rows.map(function (lot) {
+      const href = lot.pass3_href;
+      const keyAttr = lot.lot_key ? ' data-lot-key="' + esc(lot.lot_key) + '"' : '';
+      return '<div class="card off">' +
+        '<div class="hd"><div><h2>' + esc(lot.code) + ' <span>· ' + esc(lot.label) + '</span></h2>' +
+        '<div class="meta">Property canvas</div></div></div>' +
+        '<div class="variant"><div class="hd"><div><h3>Lane 3 (property canvas)</h3>' +
+        '<div class="meta">Cameras, alarm devices, logged assets, reviewed regions and takeaways on the Lane 1 vertical</div></div></div>' +
+        '<a class="go"' + keyAttr + ' href="' + esc(href) + '">Open Lane 3 (property canvas) →</a></div>' +
+        '</div>';
+    }).join('');
+  }
+
   function render() {
     renderLane2();
+    renderLane3();
     const el = document.getElementById('list');
     const lots = DATA.lots || [];
     renderDashboard(lots);

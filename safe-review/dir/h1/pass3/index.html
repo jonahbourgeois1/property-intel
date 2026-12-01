@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src blob:; base-uri 'none'; form-action 'none'">
-<title>SAFE · Pass 3</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' blob:; img-src blob:; base-uri 'none'; form-action 'none'">
+<title>Lane 3 · Property Canvas</title>
 <style>
 :root{
   --bg:#0f0f0e; --bg2:#181816; --bg3:#1b1a18; --ink:#ece8df; --ink2:#d6d1c6; --mut:#a9a396; --gold:#C9A96E; --line:#2c2b27; --line2:#22211e;
@@ -15,8 +15,8 @@
   --sans:"Jost","Helvetica Neue",Arial,sans-serif;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans)}
+html{scroll-behavior:smooth;height:100%;height:100dvh}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow:hidden;height:100%;height:100dvh;max-height:100dvh}
 h1,h2,h3,.eyebrow{font-family:var(--serif);font-weight:500;letter-spacing:.14em;text-transform:uppercase;margin:0}
 .w{max-width:1320px;margin:0 auto;padding:0 28px}
 /* lock */
@@ -37,32 +37,35 @@ h1,h2,h3,.eyebrow{font-family:var(--serif);font-weight:500;letter-spacing:.14em;
 [hidden]{display:none!important}
 /* app */
 #app{display:none}
-#app.show{display:block}
-.bandbar{display:flex;height:4px}.bandbar i{flex:1}.bandbar .s{background:var(--s)}.bandbar .a{background:var(--a)}.bandbar .f{background:var(--f)}.bandbar .e{background:var(--e)}
-.top{padding:22px 0 10px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+#app.show{display:flex;flex-direction:column;height:100%;height:100dvh;max-height:100dvh;overflow:hidden;min-height:0}
+.bandbar{display:flex;height:4px;flex:none}.bandbar i{flex:1}.bandbar .s{background:var(--s)}.bandbar .a{background:var(--a)}.bandbar .f{background:var(--f)}.bandbar .e{background:var(--e)}
+.top{padding:8px 0 4px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px;flex:none}
 .top .eyebrow{color:var(--gold);font-size:13px;letter-spacing:.3em;text-transform:none}
-.top h1{font-size:clamp(24px,3vw,36px);margin:6px 0 2px;font-weight:400;line-height:1.1}
+.top h1{font-size:clamp(20px,2.2vw,32px);margin:2px 0 0;font-weight:400;line-height:1.15}
 .meta{color:var(--mut);font-size:13px;margin:0}
 .w{max-width:1600px;margin:0 auto;padding:0 20px}
-.bar{position:sticky;top:0;z-index:20;background:rgba(15,15,14,.97);border-bottom:1px solid var(--line);padding:10px 0}
+.bar{position:relative;z-index:20;background:rgba(15,15,14,.97);border-bottom:1px solid var(--line);padding:6px 0;flex:none}
 .bar .w{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
 .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .grp .k{font:600 11px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin-right:2px}
-.tg{all:unset;box-sizing:border-box;cursor:pointer;padding:6px 11px;border:1px solid var(--line);border-radius:999px;font:500 12px/1 var(--sans);color:var(--ink2);display:inline-flex;gap:6px;align-items:center}
+.tg{all:unset;box-sizing:border-box;cursor:pointer;padding:5px 9px;border:1px solid var(--line);border-radius:999px;font:500 12px/1 var(--sans);color:var(--ink2);display:inline-flex;gap:5px;align-items:center}
 .tg i{width:9px;height:9px;border-radius:50%;background:var(--c,var(--gold));display:inline-block}
 .tg.on{border-color:var(--c,var(--gold));background:#1d1c19;color:var(--ink)}
 .tg:not(.on){opacity:.55}
+.tg.solo{background:var(--c,var(--gold));color:#0f0f0e;border-color:var(--c,var(--gold));opacity:1}
+.tg.solo i{background:#0f0f0e}
+.tg.all-btn{--c:var(--gold)}
 .tg:focus-visible{outline:2px solid var(--gold)}
-.grid{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:18px;padding:16px 0 40px;align-items:start}
-@media (max-width:1050px){.grid{grid-template-columns:1fr}}
-.stage{position:relative;background:#0b0b0a;border:1px solid var(--line)}
-.scroller{overflow:auto;height:calc(100vh - 170px);min-height:520px}
-.canvas{position:relative;width:100%;transform-origin:0 0}
-.canvas img{display:block;width:100%;height:auto;user-select:none}
+.grid{flex:1;min-height:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,380px);gap:12px;padding:8px 0 0;align-items:stretch;overflow:hidden}
+.stage{position:relative;background:#0b0b0a;border:1px solid var(--line);display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;height:100%}
+.scroller{flex:1;min-height:0;min-width:0;overflow:hidden;position:relative;touch-action:none;cursor:grab}
+.scroller.drag{cursor:grabbing}
+.canvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.canvas img{display:block;width:100%;height:auto;user-select:none;pointer-events:none;-webkit-user-drag:none}
 .canvas svg{position:absolute;inset:0;width:100%;height:100%}
 .zoom{position:absolute;right:10px;top:10px;z-index:5;display:flex;flex-direction:column;gap:4px}
 .zoom button{all:unset;cursor:pointer;width:30px;height:30px;text-align:center;line-height:30px;background:rgba(15,15,14,.85);border:1px solid var(--line);color:var(--ink);font:600 16px/30px var(--sans)}
-.legend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--mut)}
+.legend{flex:none;display:flex;flex-wrap:wrap;gap:4px 14px;padding:6px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--mut);background:var(--bg)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend svg{width:14px;height:14px}
 /* svg */
@@ -95,7 +98,7 @@ svg .badge.off{display:none}
 svg .badge.dim{opacity:.3}
 svg .tie{vector-effect:non-scaling-stroke;stroke:#fff;stroke-width:1.4;stroke-dasharray:3 3;opacity:.8;pointer-events:none}
 /* panel */
-.panel{background:var(--bg2);border:1px solid var(--line);border-top:3px solid var(--c,var(--gold));padding:18px 18px 20px;max-height:calc(100vh - 120px);overflow:auto;position:sticky;top:62px}
+.panel{background:var(--bg2);border:1px solid var(--line);border-top:3px solid var(--c,var(--gold));padding:14px 16px 16px;max-height:none;height:100%;min-height:0;overflow:auto;position:static}
 .panel h2{font-size:20px;font-weight:400;margin:2px 0 8px;line-height:1.25;text-transform:none;letter-spacing:.02em}
 .panel h3{font:600 11px/1.3 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--mut);margin:16px 0 6px}
 .panel .sub{font:600 11px/1.3 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--c,var(--gold))}
@@ -129,15 +132,32 @@ summary{cursor:pointer;font-size:13.5px;color:var(--ink2)}
 details .row{font-size:13px;color:var(--ink2);padding:5px 0 5px 12px;border-bottom:1px dashed var(--line2)}
 details .row small{display:block;color:var(--mut);font-size:12px}
 .empty{color:var(--mut);padding:40px;text-align:center}
-.ft-foot{color:var(--mut);font-size:12px;padding:0 0 30px}
+.ft-foot{color:var(--mut);font-size:11px;padding:6px 0 8px;flex:none;line-height:1.35}
+
+
+.scroller.view3d{background:#101412}
+.scroller.view3d canvas{display:block;width:100%;height:100%}
+#view3d[hidden],#view2d[hidden],#modes[hidden]{display:none!important}
+.stage.mode-3d .zoom .z-2d{display:none}
+.stage.mode-2d .zoom .z-3d{display:none}
+.view3d-wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:14px;pointer-events:none;z-index:2}
+
+@media (max-width:900px){
+  html{overflow-x:hidden;overflow-y:auto;height:auto;max-height:none}
+  body{overflow:visible;height:auto;max-height:none}
+  #app.show{height:auto;max-height:none;overflow:visible;min-height:100dvh}
+  .grid{grid-template-columns:1fr;overflow:visible;flex:none;height:auto;padding:8px 0 16px}
+  .stage{height:min(62dvh,640px);min-height:280px}
+  .panel{height:auto;overflow:visible;max-height:none}
+}
 </style>
 </head>
 <body>
 <div id="lock">
   <div class="box">
     <div class="band"><i class="s"></i><i class="a"></i><i class="f"></i><i class="e"></i></div>
-    <div class="eyebrow">SAFE · Pass 3</div>
-    <h1>Pass 3</h1>
+    <div class="eyebrow">Lane 3 · Property Canvas</div>
+    <h1>Lane 3 · Property Canvas</h1>
     <p>Enter the passphrase. A browser that already unlocked this lot's Lane 1 report opens the page directly.</p>
     <form id="lockform" autocomplete="off">
       <input id="pw" type="password" placeholder="Passphrase" autofocus>
@@ -154,6 +174,7 @@ details .row small{display:block;color:var(--mut);font-size:12px}
   <nav class="bar" aria-label="Filters"><div class="w">
     <div class="grp" id="els"><span class="k">SAFE</span></div>
     <div class="grp" id="layers"><span class="k">Layers</span></div>
+    <div class="grp" id="modes" hidden><span class="k">View</span></div>
   </div></nav>
   <main class="w grid">
     <div class="stage" id="stage"></div>
@@ -161,7 +182,7 @@ details .row small{display:block;color:var(--mut);font-size:12px}
   </main>
   <footer class="w ft-foot" id="foot"></footer>
 </div>
-<script src="review-config.js?v=2a927f85ef3e39b4"></script>
-<script src="vendor/pass3-unlock.js?v=2a927f85ef3e39b4"></script>
+<script src="review-config.js?v=d73d72b3a4b1b2dc"></script>
+<script src="vendor/three-viewer.js?v=d73d72b3a4b1b2dc"></script><script src="vendor/pass3-unlock.js?v=d73d72b3a4b1b2dc"></script>
 </body>
 </html>

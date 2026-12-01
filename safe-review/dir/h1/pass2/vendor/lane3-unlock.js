@@ -256,7 +256,12 @@
     var labelEl = document.getElementById('page-label');
     var meta = document.getElementById('meta');
     if (lotLine) lotLine.textContent = view.lot_label || view.lot_code || '';
-    if (labelEl) labelEl.textContent = view.label || 'Takeaways';
+    var shown = (function () {
+      var h = document.querySelector('#lock h1');
+      var text = h && h.textContent && h.textContent.trim();
+      return text || view.label || 'Lane 2 · Takeaways and recommendations';
+    })();
+    if (labelEl) labelEl.textContent = shown;
     if (meta) meta.textContent = 'Takeaways and recommendations · 5 per SAFE section · built ' + String(view.built_at || '').slice(0, 10);
     var sections = view.sections || {};
     TABS.forEach(function (t) {
@@ -379,7 +384,7 @@
     if (zbox) zbox.addEventListener('click', function () { zbox.classList.remove('on'); zbox.textContent = ''; });
     global.addEventListener('hashchange', function () { show(String(location.hash || '').slice(1), false); });
     show(String(location.hash || '').slice(1), false);
-    if (view.label) document.title = 'SAFE · ' + view.label;
+    document.title = shown;
     var lockEl = document.getElementById('lock');
     var app = document.getElementById('app');
     if (lockEl) lockEl.hidden = true;
