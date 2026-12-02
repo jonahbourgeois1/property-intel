@@ -94,56 +94,105 @@
     } catch (e) { return null; }
   }
 
+  // A camera's saved still (customer views only): encrypted under d/ like the image. Never a live feed.
+  async function loadStill(key, name) {
+    if (!/^still-\d{2}\.bin$/.test(String(name || ''))) return null;
+    try {
+      var r = await fetch(withBuild((CFG.data_base || 'd/') + name), {cache: 'no-store'});
+      if (!r.ok) return null;
+      var plain = await decryptBuf(key, await r.arrayBuffer());
+      return URL.createObjectURL(new Blob([plain], {type: 'image/jpeg'}));
+    } catch (e) { return null; }
+  }
+  var STILL_URLS = {};
+
   // ---------------------------------------------------------------- state
   var V = null, W = 1600, H = 1200, PX = function (v) { return v * W / SCALE; }, PY = function (v) { return v * H / SCALE; };
   var FEAT = {}, NODES = {}, BADGES = {}, INS = {}, UNPL = {};
   var ELON = {S: true, A: true, F: true, E: true};
   var SEL = null;
-  var panel = null, svg = null, tieLayer = null, MK = [], CANVAS = null, FOCUS = null;
-  var viewScale = 1;
-  function rescale() {
-    if (!CANVAS || !CANVAS.clientWidth || !viewScale) return;
-    var k = W / (CANVAS.clientWidth * viewScale);
-    MK.forEach(function (m) { m.node.setAttribute('transform', 'translate(' + m.x + ' ' + m.y + ') scale(' + k + ') translate(' + (-m.x) + ' ' + (-m.y) + ')'); });
+  var panel = null, svg = null, tieLayer = null, MK = [], POLY = [], CANVAS = null, FOCUS = null;
+  var viewScale = 1, placeOverlay = function () {};
+  // Pages built on this canvas (the customer views) register window.SAFE_PASS3_EXT before this script
+  // runs. Without it nothing below changes: every hook is skipped and the page renders as before.
+  function ext() { return global.SAFE_PASS3_EXT || null; }
+  var GROUPS = {}, DRAGGED = false, API = null;
+  // A canvas click offered to the extension first, as image fractions (0..SCALE). True when it took it.
+  function extClick(ev) {
+    var x = ext();
+    if (!x || !x.canvasClick || !CANVAS) return false;
+    var r = CANVAS.getBoundingClientRect();
+    if (!r.width || !r.height) return false;
+    return !!x.canvasClick({
+      x: Math.max(0, Math.min(SCALE, Math.round((ev.clientX - r.left) / r.width * SCALE))),
+      y: Math.max(0, Math.min(SCALE, Math.round((ev.clientY - r.top) / r.height * SCALE))),
+      dragged: DRAGGED
+    });
   }
+  function rescale() { placeOverlay(); }
 
   function insightsFor(key) {
     var f = FEAT[key] || UNPL[key];
     return f ? (f.refs || []).map(function (id) { return INS[id]; }).filter(Boolean) : [];
   }
   function markerFor(f, sh) {
-    var x = PX(sh.pts[0][0]), y = PY(sh.pts[0][1]), g = svgEl('g');
+    var g = svgEl('g');
     if (f.layer === 'cameras') {
       if (f.kind === 'recorder') {
-        g.appendChild(svgEl('rect', {x: x - 7, y: y - 7, width: 14, height: 14, fill: '#9aa3ad', 'class': 'mk'}));
+        g.appendChild(svgEl('rect', {x: -7, y: -7, width: 14, height: 14, fill: '#9aa3ad', 'class': 'mk'}));
       } else {
         if (typeof f.heading === 'number') {
           var a = (f.heading - 90) * Math.PI / 180;
-          g.appendChild(svgEl('line', {x1: x, y1: y, x2: x + 20 * Math.cos(a), y2: y + 20 * Math.sin(a), stroke: '#5B8DC9', 'stroke-width': 3}));
+          g.appendChild(svgEl('line', {x1: 0, y1: 0, x2: 20 * Math.cos(a), y2: 20 * Math.sin(a), stroke: '#5B8DC9', 'stroke-width': 3}));
         }
-        g.appendChild(svgEl('circle', {cx: x, cy: y, r: 9, fill: '#5B8DC9', 'class': 'mk'}));
-        g.appendChild(svgEl('circle', {cx: x, cy: y, r: 3.2, fill: '#0f0f0e'}));
+        g.appendChild(svgEl('circle', {cx: 0, cy: 0, r: 9, fill: '#5B8DC9', 'class': 'mk'}));
+        g.appendChild(svgEl('circle', {cx: 0, cy: 0, r: 3.2, fill: '#0f0f0e'}));
       }
     } else if (f.layer === 'zones') {
-      var c = ZONE_COLOR[f.kind] || '#e07a6e', s = 7;
-      g.appendChild(svgEl('polygon', {points: [x, y - s, x + s, y, x, y + s, x - s, y].join(' '), fill: c, 'class': 'mk'}));
+      var c = ZONE_COLOR[f.kind] || '#e07a6e', z = 7;
+      g.appendChild(svgEl('polygon', {points: [0, -z, z, 0, 0, z, -z, 0].join(' '), fill: c, 'class': 'mk'}));
     } else if (f.layer === 'access') {
-      g.appendChild(svgEl('polygon', {points: [x, y - 11, x + 9, y + 7, x - 9, y + 7].join(' '), fill: '#8fd3c7', 'class': 'mk'}));
+      g.appendChild(svgEl('polygon', {points: [0, -11, 9, 7, -9, 7].join(' '), fill: '#8fd3c7', 'class': 'mk'}));
     } else {
-      g.appendChild(svgEl('circle', {cx: x, cy: y, r: 7, fill: '#fff', 'class': 'mk'}));
+      g.appendChild(svgEl('circle', {cx: 0, cy: 0, r: 7, fill: '#fff', 'class': 'mk'}));
     }
-    MK.push({node: g, x: x, y: y});
+    MK.push({node: g, x: sh.pts[0][0], y: sh.pts[0][1]});
     return g;
   }
   function drawShape(f, sh) {
     if (sh.t === 'pt') return markerFor(f, sh);
-    var pts = sh.pts.map(function (p) { return PX(p[0]).toFixed(1) + ',' + PY(p[1]).toFixed(1); }).join(' ');
-    var node = svgEl(sh.t === 'poly' ? 'polygon' : 'polyline', {points: pts});
+    var node = svgEl(sh.t === 'poly' ? 'polygon' : 'polyline', {points: ''});
     if (f.layer === 'cameras') node.setAttribute('class', 'cone');
+    node._pts = sh.pts;
+    POLY.push(node);
     return node;
   }
+  function addFeature(f) {
+    var g = svgEl('g', {'class': 'ft'});
+    var t = svgEl('title');
+    t.textContent = (LAYER_NAME[f.layer] || '') + ' · ' + f.label + ((f.refs || []).length ? ' · ' + f.refs.join(', ') : '');
+    g.appendChild(t);
+    f.shapes.forEach(function (sh) { g.appendChild(drawShape(f, sh)); });
+    g.addEventListener('click', function (ev) { ev.stopPropagation(); if (extClick(ev)) return; select({t: 'f', key: f.key}); });
+    (GROUPS[f.layer] || GROUPS.refs).appendChild(g);
+    NODES[f.key] = g;
+    return g;
+  }
+  function removeFeature(key) {
+    var g = NODES[key];
+    if (!g) return;
+    MK = MK.filter(function (m) { return !g.contains(m.node); });
+    POLY = POLY.filter(function (n) { return n !== g && !g.contains(n); });
+    if (g.parentNode) g.parentNode.removeChild(g);
+    delete NODES[key];
+    delete FEAT[key];
+  }
   function buildSvg() {
-    svg = svgEl('svg', {viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none'});
+    // Pins, labels, cones and outlines live in this overlay, not in the scaled image, so they stay
+    // sharp when the owner zooms. Positions are updated from image coordinates on every pan and zoom.
+    svg = svgEl('svg', {'class': 'overlay'});
+    svg.setAttribute('preserveAspectRatio', 'none');
+    MK = []; POLY = [];
     var groups = {};
     ['fuel', 'regions', 'assets', 'parcel', 'refs', 'access', 'zones', 'cameras'].forEach(function (k) {
       groups[k] = svgEl('g', {'class': 'L ' + k});
@@ -151,41 +200,33 @@
     });
     groups.refs.classList.add('on');
     (V.imagery && V.imagery.parcel || []).forEach(function (sh) {
-      groups.parcel.appendChild(svgEl('polyline', {points: sh.pts.map(function (p) { return PX(p[0]) + ',' + PY(p[1]); }).join(' ')}));
+      var pl = svgEl('polyline', {points: ''});
+      pl._pts = sh.pts;
+      POLY.push(pl);
+      groups.parcel.appendChild(pl);
     });
-    V.features.forEach(function (f) {
-      var g = svgEl('g', {'class': 'ft'});
-      var t = svgEl('title');
-      t.textContent = (LAYER_NAME[f.layer] || '') + ' · ' + f.label + ((f.refs || []).length ? ' · ' + f.refs.join(', ') : '');
-      g.appendChild(t);
-      f.shapes.forEach(function (sh) { g.appendChild(drawShape(f, sh)); });
-      g.addEventListener('click', function (ev) { ev.stopPropagation(); select({t: 'f', key: f.key}); });
-      (groups[f.layer] || groups.refs).appendChild(g);
-      NODES[f.key] = g;
-    });
+    GROUPS = groups;
+    V.features.forEach(addFeature);
     tieLayer = svgEl('g');
     svg.appendChild(tieLayer);
     var bl = svgEl('g', {'class': 'badges'});
     V.insights.forEach(function (it) {
       if (!it.badge) return;
-      var x = PX(it.badge[0]), y = PY(it.badge[1]);
       var g = svgEl('g', {'class': 'badge'});
       var t = svgEl('title'); t.textContent = it.id + ' · ' + it.title; g.appendChild(t);
-      g.appendChild(svgEl('circle', {cx: x, cy: y, r: 15, fill: COLOR[it.el]}));
-      var tx = svgEl('text', {x: x, y: y}); tx.textContent = it.id; g.appendChild(tx);
-      g.addEventListener('click', function (ev) { ev.stopPropagation(); select({t: 'i', id: it.id}); });
-      MK.push({node: g, x: x, y: y});
+      g.appendChild(svgEl('circle', {cx: 0, cy: 0, r: 15, fill: COLOR[it.el]}));
+      var label = svgEl('text', {x: 0, y: 0}); label.textContent = it.id; g.appendChild(label);
+      g.addEventListener('click', function (ev) { ev.stopPropagation(); if (extClick(ev)) return; select({t: 'i', id: it.id}); });
+      MK.push({node: g, x: it.badge[0], y: it.badge[1]});
       bl.appendChild(g);
       BADGES[it.id] = g;
     });
     svg.appendChild(bl);
-    svg.addEventListener('click', function () { select(null); });
     return {svg: svg, groups: groups};
   }
   function applyFilters() {
     Object.keys(BADGES).forEach(function (id) { BADGES[id].classList.toggle('off', !ELON[INS[id].el]); });
     document.querySelectorAll('[data-el]').forEach(function (n) { n.hidden = !ELON[n.getAttribute('data-el')]; });
-    apply3DPins();
   }
   var LYON = {}, LAYER_NODES = {}, CONTEXT_LAYER = {parcel: true};
   function allFiltersOn() { return 'SAFE'.split('').every(function (k) { return ELON[k]; }); }
@@ -222,7 +263,6 @@
       var g = LAYER_NODES[L[0]];
       if (g) g.classList.toggle('on', !!LYON[L[0]]);
     });
-    apply3DPins();
   }
   function isLayerSolo(id) {
     if (!LYON[id] || allLayersOn()) return false;
@@ -273,13 +313,15 @@
     if (!f || !f.shapes.length) return null;
     var pts = f.shapes[0].pts, x = 0, y = 0;
     pts.forEach(function (p) { x += p[0]; y += p[1]; });
-    return [PX(x / pts.length), PY(y / pts.length)];
+    return [x / pts.length, y / pts.length];
   }
   function tie(it, key) {
     if (!it.badge) return;
     var c = center(key);
     if (!c) return;
-    tieLayer.appendChild(svgEl('line', {x1: PX(it.badge[0]), y1: PY(it.badge[1]), x2: c[0], y2: c[1], 'class': 'tie'}));
+    var ln = svgEl('line', {'class': 'tie'});
+    ln._p = {x1: it.badge[0], y1: it.badge[1], x2: c[0], y2: c[1]};
+    tieLayer.appendChild(ln);
   }
   function select(s) {
     SEL = s;
@@ -307,8 +349,8 @@
       renderFeature(f);
       if (FOCUS && FEAT[s.key]) FOCUS([s.key].concat(refs));
     }
-    sync3DSel();
     if (panel) panel.scrollTop = 0;
+    placeOverlay();
   }
 
   // ---------------------------------------------------------------- panel
@@ -347,6 +389,8 @@
     return c;
   }
   function renderInsight(it) {
+    var x = ext();
+    if (x && x.insight && x.insight(it) !== false) return;
     panel.replaceChildren();
     panel.style.setProperty('--c', COLOR[it.el]);
     panel.appendChild(back());
@@ -355,7 +399,13 @@
     panel.appendChild(sub);
     panel.appendChild(el('h2', '', it.title));
     panel.appendChild(el('p', 'take', it.takeaway));
-    if (it.support.length) { panel.appendChild(el('h3', '', 'What it rests on')); panel.appendChild(list(it.support)); }
+    if ((it.followup || '').trim()) panel.appendChild(el('p', 'follow', it.followup.trim()));
+    if (it.support.length) {
+      var rests = el('details', 'rests');
+      rests.appendChild(el('summary', '', 'What it rests on'));
+      rests.appendChild(list(it.support));
+      panel.appendChild(rests);
+    }
     if (it.recommendations.length) { panel.appendChild(el('h3', '', 'Recommendations')); panel.appendChild(list(it.recommendations)); }
     panel.appendChild(el('h3', '', 'Where on the property'));
     var cs = el('div', 'chips');
@@ -373,10 +423,13 @@
     hd.addEventListener('click', function () { select({t: 'i', id: it.id}); });
     c.appendChild(hd);
     c.appendChild(el('p', '', it.takeaway));
+    if ((it.followup || '').trim()) c.appendChild(el('p', 'follow', it.followup.trim()));
     if (it.recommendations.length) c.appendChild(list(it.recommendations));
     return c;
   }
   function renderFeature(f) {
+    var x = ext();
+    if (x && x.feature && x.feature(f) !== false) return;
     panel.replaceChildren();
     panel.style.setProperty('--c', f.layer === 'assets' ? COLOR.A : f.layer === 'cameras' || f.layer === 'zones' || f.layer === 'access' ? COLOR.S : f.layer === 'fuel' ? COLOR.F : '#C9A96E');
     panel.appendChild(back());
@@ -392,6 +445,8 @@
     ins.forEach(function (it) { panel.appendChild(insCard(it)); });
   }
   function renderOverview() {
+    var x = ext();
+    if (x && x.overview && x.overview() !== false) { applyFilters(); return; }
     panel.replaceChildren();
     panel.style.setProperty('--c', '#C9A96E');
     panel.appendChild(el('div', 'sub', 'Property at a glance'));
@@ -456,49 +511,69 @@
   }
 
 
-  // ---------------------------------------------------------------- 3D (existing lot mesh; pins only, no outlines or cones)
+  // ---------------------------------------------------------------- 3D (existing lot mesh only; no pins, outlines or cones)
   var MODE = '2d', VIEW3 = null, VIEW3_KEY = null, STAGE = null, SCROLLER2 = null, SCROLLER3 = null, VIEW3_ERR = '';
   function hasMesh() {
     return !!(V && V.mesh && /^model3d-[a-z0-9-]+\.bin$/.test(String(V.mesh.bin || '')));
   }
-  function apply3DPins() {
-    if (!VIEW3 || !VIEW3.pins) return;
-    VIEW3.pins.forEach(function (p) {
-      var on = true;
-      if (p.kind === 'badge') on = !!ELON[p.el];
-      else if (p.layer) on = !!LYON[p.layer];
-      p.obj.visible = !!on;
-    });
-    sync3DSel();
+  // ---------------------------------------------------------------- Map (a standard street map, no pins or overlays)
+  // The customer pages only. The property's centre and the map key sit in their own encrypted file under d/,
+  // opened with the same key as the report, so none of them is in the page's code or markup (the map code's address is in that file too). Nothing is drawn on
+  // the map: no marker, outline, region or layer.
+  var SCROLLERM = null, MAPV = null;
+  function hasMapView() { return !!(ext() && V && V.map && typeof V.map === 'object'); }
+  async function loadMapConfig(key, name) {
+    if (!/^map-view\.bin$/.test(String(name || ''))) return null;
+    try {
+      var r = await fetch(withBuild((CFG.data_base || 'd/') + name), {cache: 'no-store'});
+      if (!r.ok) return null;
+      return JSON.parse(new TextDecoder().decode(await decryptBuf(key, await r.arrayBuffer())));
+    } catch (e) { return null; }
   }
-  function sync3DSel() {
-    if (!VIEW3 || !VIEW3.pins) return;
-    var hot = {};
-    if (SEL && SEL.t === 'i') {
-      hot['i:' + SEL.id] = 1;
-      (INS[SEL.id] && INS[SEL.id].geo || []).forEach(function (g) { if (g.key) hot['f:' + g.key] = 1; });
-    } else if (SEL && SEL.t === 'f') {
-      hot['f:' + SEL.key] = 1;
-      insightsFor(SEL.key).forEach(function (x) { hot['i:' + x.id] = 1; });
+  function mapNote(title, text) {
+    var box = el('div', 'cx-mapnote');
+    box.appendChild(el('b', '', title));
+    box.appendChild(el('span', '', text));
+    SCROLLERM.replaceChildren(box);
+  }
+  function loadGoogle(src, k) {
+    return new Promise(function (resolve, reject) {
+      if (global.google && global.google.maps && global.google.maps.Map) { resolve(); return; }
+      global.__safeMapReady = function () { resolve(); };
+      global.gm_authFailure = function () { if (MAPV) MAPV.error = 'auth'; reject(new Error('auth')); };
+      var s = document.createElement('script');
+      s.src = src + '?key=' + encodeURIComponent(k) + '&v=weekly&callback=__safeMapReady';
+      s.async = true;
+      s.onerror = function () { reject(new Error('load')); };
+      document.head.appendChild(s);
+    });
+  }
+  function ensureMap() {
+    if (!SCROLLERM || MAPV) return;
+    MAPV = {ready: false, error: '', configured: !!(V.map && V.map.bin)};
+    if (!MAPV.configured) {
+      MAPV.error = 'not-configured';
+      mapNote('Map not configured', 'The street map is not set up for this page yet. The 2D image and the 3D model still work.');
+      return;
     }
-    VIEW3.pins.forEach(function (p) {
-      var lit = !!hot[p.id];
-      if (p.mat) {
-        p.mat.emissive.setHex(lit ? 0xffffff : 0x000000);
-        p.mat.emissiveIntensity = lit ? 0.45 : 0;
-      }
-      p.obj.scale.setScalar(lit ? 1.35 : 1);
+    SCROLLERM.appendChild(el('div', 'view3d-wait', 'Opening the map…'));
+    loadMapConfig(VIEW3_KEY, V.map.bin).then(function (cfg) {
+      if (!cfg || !cfg.key || !cfg.src || !cfg.center) throw new Error('config');
+      return loadGoogle(cfg.src, cfg.key).then(function () { return cfg; });
+    }).then(function (cfg) {
+      var g = global.google.maps, host = el('div', 'gmap');
+      SCROLLERM.replaceChildren(host);
+      var map = new g.Map(host, {
+        center: {lat: cfg.center.lat, lng: cfg.center.lng}, zoom: cfg.zoom || 18, mapTypeId: 'roadmap',
+        mapTypeControl: true, mapTypeControlOptions: {position: g.ControlPosition.TOP_CENTER}, zoomControl: true, streetViewControl: false, fullscreenControl: false, rotateControl: false, clickableIcons: false,
+        gestureHandling: 'greedy', keyboardShortcuts: true
+      });
+      if (cfg.bounds) map.fitBounds({north: cfg.bounds.north, south: cfg.bounds.south, east: cfg.bounds.east, west: cfg.bounds.west}, 0);
+      MAPV.map = map; MAPV.host = host; MAPV.ready = true;
+    }).catch(function (err) {
+      MAPV.error = err && err.message === 'auth' ? 'auth' : 'load';
+      mapNote('The map could not load', 'Check your connection and try again. The 2D image and the 3D model still work.');
     });
-  }
-  function heightAt(x, y) {
-    if (!VIEW3 || !VIEW3.root) return 0;
-    var THREE = VIEW3.THREE, ex = VIEW3.extras || {};
-    var ray = new THREE.Raycaster(
-      new THREE.Vector3(x, y, ex.z_top != null ? ex.z_top : 80),
-      new THREE.Vector3(0, 0, -1)
-    );
-    var hits = ray.intersectObject(VIEW3.root, true);
-    return hits.length ? hits[0].point.z : (ex.z_ground != null ? ex.z_ground : 0);
   }
   function meshFrameFix(THREE, root, extras) {
     var ex = extras || {};
@@ -506,87 +581,18 @@
     var box = new THREE.Box3().setFromObject(root);
     return {center_local_xyz: [0, 0, 0], z_top: box.max.z + 20, z_ground: box.min.z};
   }
-  function pinColor(p) {
-    if (p.kind === 'badge') return COLOR[p.el] || '#C9A96E';
-    if (p.layer === 'cameras') return '#5B8DC9';
-    if (p.layer === 'zones') return ZONE_COLOR[p.kind] || '#e07a6e';
-    if (p.layer === 'access') return '#8fd3c7';
-    if (p.layer === 'assets') return '#C9A96E';
-    return '#ece8df';
-  }
-  function make3DPin(THREE, p, z) {
-    var color = parseInt(String(pinColor(p)).replace('#', ''), 16);
-    var geom, mat, obj;
-    mat = new THREE.MeshStandardMaterial({color: color, roughness: 0.45, metalness: 0.05});
-    if (p.kind === 'badge') {
-      geom = new THREE.SphereGeometry(1.6, 20, 16);
-    } else if (p.layer === 'zones') {
-      geom = new THREE.OctahedronGeometry(1.4, 0);
-    } else if (p.layer === 'access') {
-      geom = new THREE.ConeGeometry(1.2, 2.6, 4);
-    } else if (p.layer === 'cameras') {
-      geom = new THREE.SphereGeometry(1.35, 18, 14);
-    } else {
-      geom = new THREE.SphereGeometry(1.2, 16, 12);
-    }
-    obj = new THREE.Mesh(geom, mat);
-    if (p.kind === 'badge') {
-      var canvas = document.createElement('canvas');
-      canvas.width = 64; canvas.height = 64;
-      var ctx = canvas.getContext('2d');
-      ctx.fillStyle = pinColor(p);
-      ctx.beginPath(); ctx.arc(32, 32, 30, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#0f0f0e';
-      ctx.font = '700 28px sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(String(p.label || '').slice(0, 2), 32, 34);
-      var tex = new THREE.CanvasTexture(canvas);
-      var spr = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, depthTest: true}));
-      spr.scale.set(3.2, 3.2, 1);
-      spr.position.set(0, 0, 2.2);
-      obj.add(spr);
-    }
-    if (p.layer === 'access') obj.rotation.x = Math.PI / 2;
-    obj.position.set(p.x, p.y, z + (p.kind === 'badge' ? 2.2 : 1.4));
-    obj.userData.pin = p;
-    p.obj = obj; p.mat = mat;
-    return obj;
-  }
-  function collect3DPins() {
-    var out = [], used = {};
-    function add(id, layer, kind, el, mxy, label) {
-      if (!mxy || mxy.length < 2) return;
-      var x = Number(mxy[0]) / 1000, y = Number(mxy[1]) / 1000;
-      if (!isFinite(x) || !isFinite(y)) return;
-      var key = id;
-      var n = used[key] || 0;
-      used[key] = n + 1;
-      // tiny deterministic spread so stacked badges stay clickable
-      if (n) { x += (n % 2 ? 1 : -1) * 1.2 * Math.ceil(n / 2); }
-      out.push({id: id, layer: layer, kind: kind, el: el, x: x, y: y, label: label});
-    }
-    (V.features || []).forEach(function (f) {
-      if (f.layer === 'fuel') return;
-      add('f:' + f.key, f.layer, f.kind, null, f.mxy, f.label);
-    });
-    (V.insights || []).forEach(function (it) {
-      add('i:' + it.id, 'refs', 'badge', it.el, it.mxy, it.id);
-    });
-    return out;
+  function meshExtent() {
+    if (!VIEW3 || !VIEW3.root) return {cx: 0, cy: 0, z: 0, span: 80};
+    var box = VIEW3.box || new VIEW3.THREE.Box3().setFromObject(VIEW3.root);
+    VIEW3.box = box;
+    var c = box.getCenter(new VIEW3.THREE.Vector3());
+    var size = box.getSize(new VIEW3.THREE.Vector3());
+    return {cx: c.x, cy: c.y, z: c.z, span: Math.max(40, Math.max(size.x, size.y, size.z))};
   }
   function reset3D(top) {
     if (!VIEW3) return;
-    var pins = (VIEW3.pins || []).filter(function (p) { return p.obj && p.obj.visible; });
-    var cx = 0, cy = 0, z = 0, span = 80;
-    if (pins.length) {
-      var xs = pins.map(function (p) { return p.x; }), ys = pins.map(function (p) { return p.y; });
-      cx = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2;
-      cy = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2;
-      span = Math.max(40, Math.max(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys)));
-      z = heightAt(cx, cy);
-    } else if (VIEW3.extras) {
-      z = VIEW3.extras.z_ground || 0;
-    }
+    var e = meshExtent();
+    var cx = e.cx, cy = e.cy, z = e.z, span = e.span;
     VIEW3.controls.target.set(cx, cy, z);
     if (top) {
       VIEW3.cam.up.set(0, 1, 0);
@@ -608,24 +614,6 @@
     VIEW3.cam.aspect = w / h;
     VIEW3.cam.updateProjectionMatrix();
     VIEW3.renderer.setSize(w, h);
-  }
-  function frame3D(keys) {
-    if (!VIEW3 || MODE !== '3d' || !keys || !keys.length) return;
-    var pts = VIEW3.pins.filter(function (p) {
-      return keys.indexOf(p.id) >= 0 || keys.indexOf(p.id.slice(2)) >= 0;
-    });
-    if (!pts.length) return;
-    var xs = pts.map(function (p) { return p.x; }), ys = pts.map(function (p) { return p.y; });
-    var cx = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2;
-    var cy = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2;
-    var span = Math.max(20, Math.max(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys)));
-    var z = heightAt(cx, cy);
-    VIEW3.cam.up.set(0, 0, 1);
-    var d = Math.max(24, span * 2.2);
-    VIEW3.controls.target.set(cx, cy, z);
-    VIEW3.cam.position.set(cx, cy - d * 0.85, z + d * 0.55);
-    VIEW3.cam.lookAt(cx, cy, z);
-    VIEW3.controls.update();
   }
   async function loadMeshBuf(key, name) {
     if (!/^model3d-[a-z0-9-]+\.bin$/.test(String(name || ''))) return null;
@@ -693,42 +681,8 @@
           if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
         });
       });
-      VIEW3 = {THREE: THREE, scene: scene, cam: cam, renderer: renderer, controls: controls, root: root, extras: extras, pins: [], ready: true};
-      var group = new THREE.Group();
-      group.name = 'pins';
-      collect3DPins().forEach(function (p) {
-        var z = heightAt(p.x, p.y);
-        var obj = make3DPin(THREE, p, z);
-        group.add(obj);
-        VIEW3.pins.push(p);
-      });
-      scene.add(group);
-      var ray = new THREE.Raycaster();
-      var pointer = new THREE.Vector2();
-      var down = null;
-      renderer.domElement.addEventListener('pointerdown', function (ev) {
-        down = {x: ev.clientX, y: ev.clientY};
-      });
-      renderer.domElement.addEventListener('pointerup', function (ev) {
-        if (!down) return;
-        var moved = Math.abs(ev.clientX - down.x) + Math.abs(ev.clientY - down.y) > 6;
-        down = null;
-        if (moved) return;
-        var rect = renderer.domElement.getBoundingClientRect();
-        pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-        pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-        ray.setFromCamera(pointer, cam);
-        var hits = ray.intersectObjects(group.children, true);
-        if (!hits.length) { select(null); return; }
-        var obj = hits[0].object;
-        while (obj && !obj.userData.pin) obj = obj.parent;
-        var pin = obj && obj.userData.pin;
-        if (!pin) return;
-        if (pin.kind === 'badge') select({t: 'i', id: pin.id.slice(2)});
-        else select({t: 'f', key: pin.id.slice(2)});
-      });
+      VIEW3 = {THREE: THREE, scene: scene, cam: cam, renderer: renderer, controls: controls, root: root, extras: extras, box: box, ready: true};
       if (wait.parentNode) wait.remove();
-      apply3DPins();
       reset3D(false);
       resize3D();
       if (!VIEW3.loop) {
@@ -749,28 +703,39 @@
   function setMode(next) {
     if (next === MODE) return;
     if (next === '3d' && !hasMesh()) return;
+    if (next === 'map' && !hasMapView()) return;
     MODE = next;
-    if (STAGE) {
-      STAGE.classList.toggle('mode-3d', MODE === '3d');
-      STAGE.classList.toggle('mode-2d', MODE === '2d');
-    }
+    ['3d', '2d', 'map'].forEach(function (m) {
+      if (STAGE) STAGE.classList.toggle('mode-' + m, MODE === m);
+      var app = document.getElementById('app');
+      if (app) app.classList.toggle('mode-' + m, MODE === m);
+    });
+    var els = document.getElementById('els'), lays = document.getElementById('layers');
+    if (els) els.hidden = MODE !== '2d';
+    if (lays) lays.hidden = MODE !== '2d';
     if (SCROLLER2) SCROLLER2.hidden = MODE !== '2d';
     if (SCROLLER3) SCROLLER3.hidden = MODE !== '3d';
-    var b2 = document.getElementById('view-2d'), b3 = document.getElementById('view-3d');
-    if (b2) { b2.classList.toggle('on', MODE === '2d'); b2.classList.toggle('solo', MODE === '2d'); b2.setAttribute('aria-pressed', String(MODE === '2d')); }
-    if (b3) { b3.classList.toggle('on', MODE === '3d'); b3.classList.toggle('solo', MODE === '3d'); b3.setAttribute('aria-pressed', String(MODE === '3d')); }
+    if (SCROLLERM) SCROLLERM.hidden = MODE !== 'map';
+    [['view-2d', '2d'], ['view-3d', '3d'], ['view-map', 'map']].forEach(function (row) {
+      var b = document.getElementById(row[0]);
+      if (!b) return;
+      b.classList.toggle('on', MODE === row[1]); b.classList.toggle('solo', MODE === row[1]); b.setAttribute('aria-pressed', String(MODE === row[1]));
+    });
     if (MODE === '3d') ensure3D();
+    if (MODE === 'map') ensureMap();
   }
   function wireModeToggle() {
     var box = document.getElementById('modes');
-    if (!box || !hasMesh()) return;
+    if (!box || !(hasMesh() || hasMapView())) return;
     box.hidden = false;
-    [['view-2d', '2D', '2d'], ['view-3d', '3D', '3d']].forEach(function (row) {
+    [['view-2d', '2D', '2d'], ['view-3d', '3D', '3d'], ['view-map', 'Map', 'map']].filter(function (row) {
+      return row[2] === '2d' || (row[2] === '3d' ? hasMesh() : hasMapView());
+    }).forEach(function (row) {
       var b = el('button', 'tg' + (row[2] === '2d' ? ' on solo' : ''));
       b.type = 'button'; b.id = row[0];
       b.appendChild(document.createTextNode(row[1]));
       b.setAttribute('aria-pressed', row[2] === '2d' ? 'true' : 'false');
-      b.setAttribute('aria-label', row[1] + ' view');
+      b.setAttribute('aria-label', row[2] === 'map' ? 'Street map view' : row[1] + ' view');
       b.addEventListener('click', function () { setMode(row[2]); });
       box.appendChild(b);
     });
@@ -804,8 +769,8 @@
     img.alt = 'Property vertical image';
     canvas.appendChild(img);
     var built = buildSvg();
-    canvas.appendChild(built.svg);
     scroller.appendChild(canvas);
+    scroller.appendChild(built.svg);
     stage.appendChild(scroller);
     SCROLLER2 = scroller;
     var scroller3 = el('div', 'scroller view3d');
@@ -814,19 +779,78 @@
     scroller3.setAttribute('aria-label', '3D property model');
     stage.appendChild(scroller3);
     SCROLLER3 = scroller3;
+    // the 3D drawing follows its box whenever the box changes (a panel opening or closing, a phone turning)
+    if (global.ResizeObserver) new ResizeObserver(function () { if (MODE === '3d') resize3D(); }).observe(scroller3);
+    if (hasMapView()) {
+      var scrollerM = el('div', 'scroller viewmap');
+      scrollerM.id = 'viewmap'; scrollerM.hidden = true;
+      scrollerM.setAttribute('aria-label', 'Street map');
+      stage.appendChild(scrollerM);
+      SCROLLERM = scrollerM;
+    }
     CANVAS = canvas;
     VIEW3_KEY = key;
     var tx = 0, ty = 0, mode = 'core', dragging = false, px = 0, py = 0, didDrag = false;
     var zb = el('div', 'zoom');
     function nat() { return {w: img.naturalWidth || W, h: img.naturalHeight || H}; }
-    function applyView() {
-      canvas.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + viewScale + ')';
-      rescale();
-    }
+    placeOverlay = function () {
+      var n = nat(), vw = scroller.clientWidth, vh = scroller.clientHeight;
+      if (!svg || !n.w || !vw) return;
+      svg.setAttribute('viewBox', '0 0 ' + vw + ' ' + vh);
+      svg.setAttribute('width', String(vw));
+      svg.setAttribute('height', String(vh));
+      function sx(x) { return tx + x / SCALE * n.w * viewScale; }
+      function sy(y) { return ty + y / SCALE * n.h * viewScale; }
+      MK.forEach(function (m) {
+        m.node.setAttribute('transform', 'translate(' + Math.round(sx(m.x)) + ' ' + Math.round(sy(m.y)) + ')');
+      });
+      POLY.forEach(function (node) {
+        var pts = (node._pts || []).map(function (p) { return sx(p[0]).toFixed(1) + ',' + sy(p[1]).toFixed(1); }).join(' ');
+        node.setAttribute('points', pts);
+      });
+      if (tieLayer) {
+        Array.prototype.forEach.call(tieLayer.querySelectorAll('line.tie'), function (ln) {
+          var p = ln._p;
+          if (!p) return;
+          ln.setAttribute('x1', sx(p.x1)); ln.setAttribute('y1', sy(p.y1));
+          ln.setAttribute('x2', sx(p.x2)); ln.setAttribute('y2', sy(p.y2));
+        });
+      }
+    };
     function sizeCanvas() {
       var n = nat();
       canvas.style.width = n.w + 'px';
       canvas.style.height = n.h + 'px';
+    }
+    // 1x is a cover-fit: the image always fills the map, with no empty edge. Zoom and pan stay
+    // inside that, so a drag or a zoom cannot slide the image aside and leave a gap.
+    function coverScale() {
+      var n = nat(), vw = scroller.clientWidth, vh = scroller.clientHeight;
+      if (!n.w || !vw) return 1;
+      return Math.max(vw / n.w, vh / n.h);
+    }
+    function zoomRange() {
+      var lo = coverScale();
+      return {min: lo, max: lo * 8};
+    }
+    function clampView() {
+      var n = nat(), vw = scroller.clientWidth, vh = scroller.clientHeight;
+      if (!n.w || !vw) return;
+      sizeCanvas();
+      var r = zoomRange();
+      viewScale = Math.max(r.min, Math.min(r.max, viewScale));
+      if (n.w * viewScale < vw) viewScale = vw / n.w;
+      if (n.h * viewScale < vh) viewScale = vh / n.h;
+      var dw = n.w * viewScale, dh = n.h * viewScale;
+      if (dw <= vw) tx = (vw - dw) / 2;
+      else tx = Math.min(0, Math.max(vw - dw, tx));
+      if (dh <= vh) ty = (vh - dh) / 2;
+      else ty = Math.min(0, Math.max(vh - dh, ty));
+    }
+    function applyView() {
+      clampView();
+      canvas.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + viewScale + ')';
+      placeOverlay();
     }
     function setView(s, cx, cy) {
       var n = nat(), vw = scroller.clientWidth, vh = scroller.clientHeight;
@@ -836,35 +860,27 @@
         cx = (vw / 2 - tx) / (n.w * viewScale || 1);
         cy = (vh / 2 - ty) / (n.h * viewScale || 1);
       }
-      viewScale = Math.max(0.05, Math.min(16, s));
+      var r = zoomRange();
+      viewScale = Math.max(r.min, Math.min(r.max, s));
       tx = vw / 2 - cx * n.w * viewScale;
       ty = vh / 2 - cy * n.h * viewScale;
       applyView();
     }
-    function fitContain() {
+    function fitCover() {
       var n = nat(), vw = scroller.clientWidth, vh = scroller.clientHeight;
       if (!n.w || !vw) return;
       mode = 'parcel';
-      setView(Math.min(vw / n.w, vh / n.h), 0.5, 0.5);
+      sizeCanvas();
+      viewScale = coverScale();
+      tx = (vw - n.w * viewScale) / 2;
+      ty = (vh - n.h * viewScale) / 2;
+      applyView();
     }
-    function fitCore() {
-      var xs = [], ys = [];
-      (view.features || []).forEach(function (f) {
-        if (f.layer !== 'cameras' && f.layer !== 'zones' && f.layer !== 'assets') return;
-        f.shapes.forEach(function (sh) { sh.pts.forEach(function (p) { xs.push(p[0]); ys.push(p[1]); }); });
-      });
-      if (!xs.length) { fitContain(); return; }
-      var n = nat(), vw = scroller.clientWidth, vh = scroller.clientHeight;
-      if (!n.w || !vw) return;
-      var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
-      var boxW = Math.max((x1 - x0) / SCALE * n.w * 1.35, 1);
-      var boxH = Math.max((y1 - y0) / SCALE * n.h * 1.35, 1);
-      mode = 'core';
-      setView(Math.min(vw / boxW, vh / boxH), (x0 + x1) / 2 / SCALE, (y0 + y1) / 2 / SCALE);
-    }
+    function fitContain() { fitCover(); }
+    function fitCore() { fitCover(); }
     [['+', 1.5], ['−', 1 / 1.5], ['⌂', -1], ['⤢', 0]].forEach(function (z) {
       var b = el('button', z[1] === 0 || z[1] === -1 ? 'z-both' : 'z-2d', z[0]); b.type = 'button';
-      b.setAttribute('aria-label', z[1] > 0 ? (z[1] > 1 ? 'Zoom in' : 'Zoom out') : z[1] < 0 ? 'Fit the house and devices' : 'Show the whole parcel');
+      b.setAttribute('aria-label', z[1] > 0 ? (z[1] > 1 ? 'Zoom in' : 'Zoom out') : z[1] < 0 ? 'Reset the view' : 'Fit the image');
       b.title = b.getAttribute('aria-label');
       b.addEventListener('click', function () {
         if (MODE === '3d') {
@@ -880,33 +896,104 @@
         }
         mode = 'free';
         if (z[1] > 0) setView(viewScale * z[1]);
-        else if (z[1] < 0) fitCore();
-        else fitContain();
+        else fitCover();
       });
       zb.appendChild(b);
     });
+    img.draggable = false;
+    img.setAttribute('draggable', 'false');
+    canvas.setAttribute('draggable', 'false');
+    if (svg) svg.setAttribute('draggable', 'false');
+    scroller.addEventListener('dragstart', function (ev) { ev.preventDefault(); });
+    var tapFromPointer = false;
+    function overlayHit(ev) {
+      var node = document.elementFromPoint(ev.clientX, ev.clientY);
+      return node && node.closest ? node.closest('.ft, .badge') : null;
+    }
     scroller.addEventListener('pointerdown', function (ev) {
       if (ev.button !== 0) return;
-      dragging = true; didDrag = false; px = ev.clientX; py = ev.clientY;
+      if (ev.target && ev.target.closest && ev.target.closest('.zoom, button, a, input, textarea, select')) return;
+      dragging = true; didDrag = false; DRAGGED = false; tapFromPointer = false; px = ev.clientX; py = ev.clientY;
       scroller.classList.add('drag');
+      ev.preventDefault();
       try { scroller.setPointerCapture(ev.pointerId); } catch (e) {}
     });
     scroller.addEventListener('pointermove', function (ev) {
       if (!dragging) return;
+      ev.preventDefault();
       var dx = ev.clientX - px, dy = ev.clientY - py;
-      if (Math.abs(dx) + Math.abs(dy) > 2) didDrag = true;
+      if (Math.abs(dx) + Math.abs(dy) > 2 && !didDrag) {
+        didDrag = true; DRAGGED = true;
+      }
       tx += dx; ty += dy; px = ev.clientX; py = ev.clientY;
       mode = 'free';
       applyView();
     });
     function endDrag(ev) {
+      var was = dragging, dragged = didDrag;
       dragging = false;
       scroller.classList.remove('drag');
+      if (ev && ev.pointerId != null) {
+        try { if (scroller.hasPointerCapture && scroller.hasPointerCapture(ev.pointerId)) scroller.releasePointerCapture(ev.pointerId); } catch (e) {}
+      }
+      // Capture on pointerdown can swallow the click that would have hit a pin, so a tap is resolved here.
+      if (was && !dragged && ev && ev.type === 'pointerup') {
+        tapFromPointer = true;
+        var hit = overlayHit(ev);
+        if (hit) hit.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, clientX: ev.clientX, clientY: ev.clientY, view: window}));
+        else if (!extClick(ev)) select(null);
+      }
     }
     scroller.addEventListener('pointerup', endDrag);
     scroller.addEventListener('pointercancel', endDrag);
-    scroller.addEventListener('wheel', function (ev) { ev.preventDefault(); }, {passive: false});
+    scroller.addEventListener('click', function (ev) {
+      if (DRAGGED) return;
+      if (tapFromPointer) { tapFromPointer = false; return; }
+      if (ev.target && ev.target.closest && ev.target.closest('.ft, .badge')) return;
+      if (extClick(ev)) return;
+      select(null);
+    });
+    scroller.addEventListener('wheel', function (ev) {
+      ev.preventDefault();
+      if (MODE !== '2d') return;
+      var n = nat(), vw = scroller.clientWidth, vh = scroller.clientHeight;
+      if (!n.w || !vw) return;
+      sizeCanvas();
+      var dx = ev.deltaX, dy = ev.deltaY;
+      // Line mode: a typical mouse notch is 3 lines; treat that as one 100px step. Page mode: one viewport.
+      if (ev.deltaMode === 1) { dx *= 100 / 3; dy *= 100 / 3; }
+      else if (ev.deltaMode === 2) { dx *= vw; dy *= vh; }
+      // Only a clearly horizontal gesture pans. Vertical wheel, ctrl/pinch wheel, and anything
+      // ambiguous zooms toward the cursor, the way a typical map does.
+      var pan = !ev.ctrlKey && !ev.metaKey && Math.abs(dx) > Math.abs(dy) && dx !== 0;
+      if (pan) {
+        tx -= dx;
+        ty -= dy;
+      } else {
+        var zoomDy = Math.max(-400, Math.min(400, dy));
+        if (zoomDy) {
+          var rect = scroller.getBoundingClientRect();
+          var mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+          var cx = (mx - tx) / (n.w * viewScale || 1);
+          var cy = (my - ty) / (n.h * viewScale || 1);
+          var r = zoomRange();
+          var next = Math.max(r.min, Math.min(r.max, viewScale * Math.pow(1.0015, -zoomDy)));
+          if (next !== viewScale) {
+            viewScale = next;
+            tx = mx - cx * n.w * viewScale;
+            ty = my - cy * n.h * viewScale;
+          }
+        }
+      }
+      mode = 'free';
+      applyView();
+    }, {passive: false});
+    // Stop a wheel over the stage (or a parent) from scrolling the page like a document.
+    stage.addEventListener('wheel', function (ev) {
+      ev.preventDefault();
+    }, {passive: false});
     FOCUS = function (keys) {
+      if (MODE !== '2d') return;
       var xs = [], ys = [];
       keys.forEach(function (k) {
         var f = FEAT[k];
@@ -923,15 +1010,14 @@
       if (s > viewScale) s = viewScale;
       mode = 'free';
       setView(s, (x0 + x1) / 2 / SCALE, (y0 + y1) / 2 / SCALE);
-      if (MODE === '3d') frame3D(keys);
     };
     global.addEventListener('resize', function () {
       if (MODE === '3d') { resize3D(); return; }
-      if (mode === 'core') fitCore();
-      else if (mode === 'parcel') fitContain();
+      if (MODE === 'map') return;
+      if (mode === 'core' || mode === 'parcel') fitCover();
       else applyView();
     });
-    img.addEventListener('load', function () { fitCore(); });
+    img.addEventListener('load', function () { fitCover(); });
     stage.appendChild(zb);
     var lg = el('div', 'legend');
     [['circle', '#5B8DC9', 'Camera'], ['cone', '#5B8DC9', 'Estimated 90° view (not measured)'], ['dia', '#e07a6e', 'Door'], ['dia', '#e0a36e', 'Overhead door'],
@@ -991,6 +1077,47 @@
     document.title = shown;
     document.getElementById('lock').hidden = true;
     document.getElementById('app').classList.add('show');
+    var x = ext();
+    if (x && x.ready) {
+      API = {
+        scale: SCALE, colors: COLOR, zoneColors: ZONE_COLOR, names: NAMES, notes: NOTES, layers: LAYERS, layerName: LAYER_NAME, shown: shown,
+        el: el, svgEl: svgEl, list: list, chip: chip, insRow: insRow, insCard: insCard, back: back,
+        view: function () { return V; },
+        feature: function (k) { return FEAT[k] || null; },
+        unplaced: function (k) { return UNPL[k] || null; },
+        insight: function (id) { return INS[id] || null; },
+        insightsFor: insightsFor,
+        node: function (k) { return NODES[k] || null; },
+        badge: function (id) { return BADGES[id] || null; },
+        panel: function () { return panel; },
+        selected: function () { return SEL; },
+        select: select,
+        focus: function (keys) { if (FOCUS) FOCUS(keys); },
+        clearLit: clearLit,
+        // Draw the current panel again without moving the canvas.
+        redraw: function () {
+          if (!SEL) renderOverview();
+          else if (SEL.t === 'i') renderInsight(INS[SEL.id]);
+          else renderFeature(FEAT[SEL.key] || UNPL[SEL.key]);
+        },
+        addFeature: function (f) { removeFeature(f.key); FEAT[f.key] = f; var g = addFeature(f); rescale(); return g; },
+        removeFeature: removeFeature,
+        showLayers: function (ids) {
+          LAYERS.forEach(function (L) { LYON[L[0]] = ids.indexOf(L[0]) >= 0; });
+          syncLayerButtons();
+        },
+        setMode: setMode,
+        // The saved still for a camera key, as a blob URL, or null. Decrypted once, then reused.
+        still: function (camKey) {
+          var row = V.stills && V.stills[camKey];
+          if (!row) return Promise.resolve(null);
+          if (!STILL_URLS[row.bin]) STILL_URLS[row.bin] = loadStill(key, row.bin);
+          return STILL_URLS[row.bin];
+        },
+        stillDate: function (camKey) { var row = V.stills && V.stills[camKey]; return row ? row.date || '' : null; }
+      };
+      x.ready(API);
+    }
   }
   async function openWith(key) {
     var response = await fetch(withBuild(DATA), {cache: 'no-store'});
@@ -1032,15 +1159,30 @@
     if (await unlockFromSession()) return;
     bind();
   }
+  global.SAFE_PASS3_MAP = {
+    snapshot: function () {
+      return {
+        mode: MODE,
+        offered: hasMapView(),
+        configured: !!(MAPV && MAPV.configured),
+        ready: !!(MAPV && MAPV.ready),
+        error: MAPV ? MAPV.error : '',
+        // what is on top of the map: nothing but the map's own controls
+        overlays: !!(SCROLLERM && SCROLLERM.querySelector('.badge, .ft'))
+      };
+    },
+    setMode: setMode
+  };
   global.SAFE_PASS3_3D = {
     snapshot: function () {
+      var els = document.getElementById('els'), lays = document.getElementById('layers');
       return {
         mode: MODE,
         ready: !!(VIEW3 && VIEW3.ready),
         error: VIEW3_ERR || '',
-        pins: (VIEW3 && VIEW3.pins || []).map(function (p) {
-          return {id: p.id, layer: p.layer, kind: p.kind, el: p.el, visible: !!(p.obj && p.obj.visible)};
-        })
+        pins: [],
+        filtersHidden: !!(els && els.hidden),
+        layersHidden: !!(lays && lays.hidden)
       };
     },
     selectPin: function (id) {
