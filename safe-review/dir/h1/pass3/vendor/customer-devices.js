@@ -2,7 +2,9 @@
    3D and Map are not offered on this page. Camera feeds is an overlay on that image, the
    same open/close as Event logs and Unplaced devices, but it covers the whole viewport
    (header, page pills and in-page tabs included). The map stays mounted under it. Feeds are stills, not live (no stream).
-   Event logs are not connected, so that list is empty. Unplaced devices are the same
+   Event logs show the last 200 saved events packed in the report (newest first), when present.
+   Camera feeds are stills; a local-only overlay may play a loopback relay when one is running.
+   Unplaced devices are the same
    leftover placements: unplaced alarm zones and any recorder with
    no pin. Device facts come from the report. */
 (function (global) {
@@ -171,6 +173,73 @@
     var cams = K.cameras().map(function (f) { return A.feature(f.key) || f; });
     return {cams: cams, unplaced: K.toPlace()};
   }
+  function eventList() {
+    var v = K.api && K.api.view() || {};
+    return Array.isArray(v.events) ? v.events.slice() : [];
+  }
+  function eventWhen(ts) {
+    var t = new Date(ts);
+    if (isNaN(t.getTime())) return String(ts || '');
+    return t.toLocaleString('en-US', {month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago'});
+  }
+  function eventsForKey(key) {
+    return eventList().filter(function (e) { return e && e.key && e.key === key; });
+  }
+  function renderEventRows(panel, rows, emptyText) {
+    var el = K.api.el, list, i, row, line;
+    if (!rows.length) {
+      panel.appendChild(el('p', '', emptyText || 'No events to show.'));
+      return;
+    }
+    list = el('div', 'cx-elog');
+    list.setAttribute('data-elog', '1');
+    for (i = 0; i < rows.length; i++) {
+      row = rows[i];
+      line = el('div', 'cx-elog-row');
+      line.appendChild(el('span', 'cx-elog-date', eventWhen(row.ts)));
+      line.appendChild(el('span', 'cx-elog-name', row.name || 'Unmatched'));
+      line.appendChild(el('span', 'cx-elog-type', row.type || ''));
+      list.appendChild(line);
+    }
+    panel.appendChild(list);
+  }
+  var eventFilter = 'all';
+  function eventsTab(panel) {
+    var el = K.api.el, rows = eventList(), types = [], seen = {}, chips, note, i;
+    K.start(panel, 'Event logs', K.api.colors.S);
+    panel.appendChild(el('h2', '', 'Event logs'));
+    if (!rows.length) {
+      panel.appendChild(el('p', 'meta', 'No event log is in this report.'));
+      panel.appendChild(el('p', '', 'No events to show.'));
+      return;
+    }
+    note = (K.api.view().event_log && K.api.view().event_log.note) || 'The last 200 events are shown.';
+    panel.appendChild(el('p', 'meta', note + ' Newest first. Events match a device only when the recorded name or id is an exact match.'));
+    rows.forEach(function (e) {
+      if (e && e.type && !seen[e.type]) { seen[e.type] = true; types.push(e.type); }
+    });
+    types.sort();
+    chips = el('div', 'cx-elog-chips');
+    chips.setAttribute('role', 'group');
+    chips.setAttribute('aria-label', 'Filter events by category');
+    function chip(id, label) {
+      var b = el('button', 'cx-btn cx-chip' + (eventFilter === id ? ' on' : ''));
+      b.type = 'button';
+      b.setAttribute('data-elog-filter', id);
+      b.setAttribute('aria-pressed', String(eventFilter === id));
+      b.appendChild(document.createTextNode(label));
+      b.addEventListener('click', function () { eventFilter = id; if (K.api) K.api.redraw(); });
+      return b;
+    }
+    chips.appendChild(chip('all', 'All'));
+    types.forEach(function (ty) { chips.appendChild(chip(ty, ty)); });
+    panel.appendChild(chips);
+    if (eventFilter !== 'all') {
+      rows = rows.filter(function (e) { return e && e.type === eventFilter; });
+    }
+    renderEventRows(panel, rows, 'No events in this category.');
+  }
+
   function groupUnplaced(rows) {
     var by = {};
     rows.forEach(function (u) {
@@ -196,8 +265,10 @@
       if (app) app.classList.add('cx-feeds-open');
       root.hidden = false;
       if (K.setIntel) K.setIntel(true);
+      if (global.SAFE_LOCAL_LIVE && SAFE_LOCAL_LIVE.onShow) SAFE_LOCAL_LIVE.onShow(renderNvr);
       return;
     }
+    if (global.SAFE_LOCAL_LIVE && SAFE_LOCAL_LIVE.stop) SAFE_LOCAL_LIVE.stop();
     if (immediate) {
       root.hidden = true;
       if (app) app.classList.remove('cx-feeds-open');
@@ -231,6 +302,7 @@
       if (ev.key !== 'Escape' || tab !== 'feeds') return;
       ev.preventDefault();
       ev.stopPropagation();
+      if (global.SAFE_LOCAL_LIVE && SAFE_LOCAL_LIVE.stop) SAFE_LOCAL_LIVE.stop();
       if (nvr.solo) { nvr.solo = null; renderNvr(); }
       else setTab('map');
     }, true);
@@ -249,20 +321,32 @@
     if (nvr.layout === '3x3') return {cols: 3, rows: 3};
     return allShape();
   }
-  function nvrTile(f, opts) {
-    var A = K.api, el = A.el, b = el('button', 'cx-nvr-tile' + (opts && opts.solo ? ' solo' : ''));
-    b.type = 'button';
+  function nvrTile(f, opts, cams) {
+    var A = K.api, el = A.el, b = el('div', 'cx-nvr-tile' + (opts && opts.solo ? ' solo' : ''));
+    b.setAttribute('role', 'button');
+    b.tabIndex = 0;
     b.appendChild(K.stillBox(f, {big: !!(opts && opts.solo), label: ''}));
     b.appendChild(el('span', 'cx-nvr-badge', 'Still image · not live'));
     b.appendChild(el('span', 'cx-nvr-name', f.label || ''));
     var d = A.stillDate(f.key), when = d ? shortDate(d) : '';
     if (when) b.appendChild(el('span', 'cx-nvr-time', when));
-    if (!(opts && opts.solo)) b.addEventListener('click', function () { nvr.solo = f.key; renderNvr(); });
+    if (!(opts && opts.solo)) {
+      b.addEventListener('click', function () { nvr.solo = f.key; renderNvr(); });
+      b.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); nvr.solo = f.key; renderNvr(); }
+      });
+    }
+    if (global.SAFE_LOCAL_LIVE && SAFE_LOCAL_LIVE.decorateTile) {
+      SAFE_LOCAL_LIVE.decorateTile(b, f, opts, cams || lists().cams, renderNvr);
+    }
     return b;
   }
   function renderNvr() {
     var A = K.api, el = A.el, root = ensureNvr(), cams = lists().cams;
     var spec = layoutSpec(), per = spec.cols * spec.rows;
+    if (global.SAFE_LOCAL_LIVE && SAFE_LOCAL_LIVE.beforeRender) {
+      SAFE_LOCAL_LIVE.beforeRender(cams, nvr, spec);
+    }
     var pages = Math.max(1, Math.ceil((cams.length || 1) / per));
     if (nvr.page >= pages) nvr.page = pages - 1;
     if (nvr.page < 0) nvr.page = 0;
@@ -312,7 +396,7 @@
     if (solo) {
       root.appendChild(bar());
       var stage = el('div', 'cx-nvr-solo');
-      stage.appendChild(nvrTile(solo, {solo: true}));
+      stage.appendChild(nvrTile(solo, {solo: true}, cams));
       root.appendChild(stage);
       return;
     }
@@ -322,28 +406,21 @@
     if (!cams.length) {
       grid.appendChild(el('p', 'cx-nvr-empty', 'No cameras are on record for this property.'));
     } else {
-      slice.forEach(function (f) { grid.appendChild(nvrTile(f)); });
+      slice.forEach(function (f) { grid.appendChild(nvrTile(f, null, cams)); });
     }
     root.appendChild(grid);
   }
 
-  function eventsTab(panel) {
-    var el = K.api.el;
-    K.start(panel, 'Event logs', K.api.colors.S);
-    panel.appendChild(el('h2', '', 'Event logs'));
-    panel.appendChild(el('p', 'meta', 'Your alarm system\'s event log is not connected to this page yet, so no events are shown.'));
-    panel.appendChild(el('p', '', 'No events to show.'));
-  }
   function unplacedTab(panel) {
     var A = K.api, el = A.el, rows = K.toPlace(), groups = groupUnplaced(rows);
     K.start(panel, 'Unplaced devices', A.colors.S);
     panel.appendChild(el('h2', '', 'Unplaced devices'));
-    panel.appendChild(el('p', 'meta', 'Every alarm device and recorder the reviewers left off the image.'));
+    panel.appendChild(el('p', 'meta', 'Alarm devices and recorders with no pin on the image.'));
     if (!rows.length) {
-      panel.appendChild(el('p', '', 'Every device left for you already has a place.'));
+      panel.appendChild(el('p', '', 'All recorded devices have a place on the image.'));
       return;
     }
-    panel.appendChild(el('p', 'meta', rows.length + ' ' + K.plural(rows.length, 'device') + ' left to place.'));
+    panel.appendChild(el('p', 'meta', rows.length + ' ' + K.plural(rows.length, 'device') + ' with no place on the image.'));
     groups.forEach(function (g) {
       var hd = el('h3', 'cx-ugroup');
       hd.appendChild(typeIcon(g.kind));
@@ -386,8 +463,8 @@
     var tags = K.row();
     if (fl.noCam) tags.appendChild(K.tag('No camera view', 'warn'));
     if (f.layer === 'cameras' && fl.guess) tags.appendChild(K.tag('Best-guess spot', 'warn'));
-    if (fl.mine) tags.appendChild(K.tag(fl.mine === 'review' ? 'Added by you · in review' : 'In your report', 'mine'));
-    if (mine && mine.kind === 'where') tags.appendChild(K.tag('Described by you' + (mine.stage === 'review' ? ' · in review' : ''), 'mine'));
+    if (fl.mine) tags.appendChild(K.tag(fl.mine === 'review' ? 'Added · in review' : 'In the report', 'mine'));
+    if (mine && mine.kind === 'where') tags.appendChild(K.tag('Described in a note' + (mine.stage === 'review' ? ' · in review' : ''), 'mine'));
     if (tags.children.length) panel.appendChild(tags);
 
     if (f.layer === 'cameras' && f.kind !== 'recorder') {
@@ -396,21 +473,25 @@
     } else if (f.layer === 'zones') {
       var live = el('div', 'cx-live');
       live.appendChild(el('b', '', 'Current state'));
-      live.appendChild(el('span', '', 'Live status from your alarm system is not connected yet.'));
+      live.appendChild(el('span', '', 'Live alarm status is not connected.'));
       panel.appendChild(live);
     }
 
     var facts = (f.facts || []).slice();
     if (f.reason && !mine) facts.push(f.reason);
-    if (mine && mine.kind === 'where') facts.push('You told us: ' + mine.text);
-    if (facts.length) { panel.appendChild(el('h3', '', 'From your SAFE report')); panel.appendChild(A.list(facts)); }
+    if (mine && mine.kind === 'where') facts.push('Owner note: ' + mine.text);
+    if (facts.length) { panel.appendChild(el('h3', '', 'From the SAFE report')); panel.appendChild(A.list(facts)); }
 
     panel.appendChild(el('h3', '', 'Event log'));
-    panel.appendChild(el('p', 'meta', 'Not connected yet, so no events are shown for this device.'));
-
-    var r = K.row();
-    r.appendChild(K.btn('Ask about this', function () { K.chat.about(f.label, [f.sub].concat(facts).filter(Boolean).join('. ') + '.', null); }));
-    panel.appendChild(r);
+    var matchedEvents = eventsForKey(f.key);
+    if (!eventList().length) {
+      panel.appendChild(el('p', 'meta', 'No event log is in this report.'));
+    } else if (!matchedEvents.length) {
+      panel.appendChild(el('p', 'meta', 'No events in this report are matched to this device.'));
+    } else {
+      panel.appendChild(el('p', 'meta', 'Events whose recorded name or id matches this device exactly. Newest first.'));
+      renderEventRows(panel, matchedEvents);
+    }
 
     var ins = A.insightsFor(f.key);
     panel.appendChild(el('h3', '', ins.length ? 'Takeaways that name this (' + ins.length + ')' : 'No takeaway names this directly'));
@@ -449,7 +530,7 @@
     meta: function () {
       var off = K.toPlace().length;
       return K.cameras().length + ' cameras and ' + K.alarmDevices().length + ' alarm devices on the image' +
-        (off ? ' · ' + off + ' ' + K.plural(off, 'device') + ' not on the map yet' : '') +
+        (off ? ' · ' + off + ' ' + K.plural(off, 'device') + ' not on the image' : '') +
         ' · 2D only · camera spots and standard 90° views are estimates, not measured';
     },
     overview: overview,

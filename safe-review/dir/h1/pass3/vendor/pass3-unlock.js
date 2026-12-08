@@ -33,12 +33,16 @@
     ['assets', 'Logged assets', '#C9A96E', true],
     ['regions', 'Regions', '#ece8df', true],
     ['access', 'Access points', '#8fd3c7', true],
-    ['fuel', 'Defensible-space bands', '#D9824A', false],
+    ['bld', 'Buildings and roof', '#e8d9b0', false],
+    ['surf', 'Hard surface', '#b8b0a0', false],
+    ['ground', 'Natural ground', '#c9a96e', false],
+    ['canopy', 'Tree canopy', '#6B9A6B', false],
+    ['fuel', 'Fuel bands', '#D9824A', false],
     ['parcel', 'Parcel line', '#f2e3b0', true]
   ];
   var ZONE_COLOR = {door: '#e07a6e', overhead_door: '#e0a36e', motion: '#c78be0', smoke: '#ffcf4d', co: '#ffcf4d'};
   var LAYER_NAME = {cameras: 'Camera', zones: 'Alarm device', assets: 'Logged asset', regions: 'Region',
-    access: 'Access', fuel: 'Defensible space', refs: 'Location'};
+    access: 'Access', fuel: 'Fuel bands', bld: 'Building and roof', surf: 'Hard surface', ground: 'Natural ground', canopy: 'Tree canopy', refs: 'Location'};
 
   function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
   function tob64(u) {
@@ -190,11 +194,16 @@
   function buildSvg() {
     // Pins, labels, cones and outlines live in this overlay, not in the scaled image, so they stay
     // sharp when the owner zooms. Positions are updated from image coordinates on every pan and zoom.
+    if (!document.getElementById('base-layer-css')) {
+      var st = document.createElement('style'); st.id = 'base-layer-css';
+      st.textContent = 'svg .bld polygon{fill:rgba(232,217,176,.14);stroke:#e8d9b0;stroke-width:1.5}svg .surf polygon{fill:none;stroke:#b8b0a0;stroke-width:1.4}svg .ground polygon{fill:none;stroke:#c9a96e;stroke-width:1.3;stroke-dasharray:3 4}svg .canopy polygon{fill:rgba(107,154,107,.22);stroke:#6B9A6B;stroke-width:1.2}';
+      document.head.appendChild(st);
+    }
     svg = svgEl('svg', {'class': 'overlay'});
     svg.setAttribute('preserveAspectRatio', 'none');
     MK = []; POLY = [];
     var groups = {};
-    ['fuel', 'regions', 'assets', 'parcel', 'refs', 'access', 'zones', 'cameras'].forEach(function (k) {
+    ['ground', 'surf', 'canopy', 'bld', 'fuel', 'regions', 'assets', 'parcel', 'refs', 'access', 'zones', 'cameras'].forEach(function (k) {
       groups[k] = svgEl('g', {'class': 'L ' + k});
       svg.appendChild(groups[k]);
     });
@@ -569,13 +578,71 @@
         gestureHandling: 'greedy', keyboardShortcuts: true
       });
       if (cfg.bounds) map.fitBounds({north: cfg.bounds.north, south: cfg.bounds.south, east: cfg.bounds.east, west: cfg.bounds.west}, 0);
-      MAPV.map = map; MAPV.host = host; MAPV.ready = true;
+      MAPV.map = map; MAPV.host = host; MAPV.cfg = cfg; MAPV.ready = true;
     }).catch(function (err) {
       MAPV.error = err && err.message === 'auth' ? 'auth' : 'load';
       mapNote('The map could not load', 'Check your connection and try again. The 2D image and the 3D model still work.');
     });
   }
-  function meshFrameFix(THREE, root, extras) {
+  function whenMapReady(cb) {
+    ensureMap();
+    if (MAPV && MAPV.ready && MAPV.map) { cb(MAPV.map); return; }
+    if (!MAPV || !MAPV.configured) { cb(null); return; }
+    var n = 0, t = setInterval(function () {
+      n += 1;
+      if (MAPV && MAPV.ready && MAPV.map) { clearInterval(t); cb(MAPV.map); }
+      else if ((MAPV && MAPV.error) || n > 80) { clearInterval(t); cb(null); }
+    }, 100);
+  }
+  // Owner photo geotag -> image fractions on the 2D image. Uses the bounds in the encrypted map file and
+  // the crop box in the payload. Returns null when either is missing or the point is off the image.
+  var GEOCFG = null;
+  function geoFrac(lat, lng) {
+    if (typeof lat !== 'number' || typeof lng !== 'number' || !V || !V.map || !V.map.bin || !VIEW3_KEY) return Promise.resolve(null);
+    GEOCFG = GEOCFG || loadMapConfig(VIEW3_KEY, V.map.bin);
+    return GEOCFG.then(function (cfg) {
+      var b = cfg && cfg.bounds, c = (V.imagery && V.imagery.crop) || [0, 0, SCALE, SCALE];
+      if (!b || !(b.east > b.west) || !(b.north > b.south) || !(c[2] > c[0]) || !(c[3] > c[1])) return null;
+      var fx = (lng - b.west) / (b.east - b.west) * SCALE, fy = (b.north - lat) / (b.north - b.south) * SCALE;
+      var x = (fx - c[0]) * SCALE / (c[2] - c[0]), y = (fy - c[1]) * SCALE / (c[3] - c[1]);
+      if (!(x >= 0 && x <= SCALE && y >= 0 && y <= SCALE)) return null;
+      return [Math.round(x), Math.round(y)];
+    }, function () { return null; });
+  }
+  function hydrantFromConfig() {
+    var h = MAPV && MAPV.cfg && MAPV.cfg.hydrant;
+    if (h && h.lat != null && h.lng != null) return h;
+    return null;
+  }
+  function hasHydrant() {
+    if (hydrantFromConfig()) return true;
+    return !!(V && V.has_hydrant);
+  }
+  function showHydrantPin() {
+    if (!hasHydrant()) return false;
+    setMode('map');
+    whenMapReady(function (map) {
+      var h = hydrantFromConfig(), g, pos, title;
+      if (!h || !map || !global.google || !google.maps) return;
+      g = google.maps;
+      pos = {lat: h.lat, lng: h.lng};
+      title = h.label || 'Nearest recorded hydrant';
+      if (MAPV.hydrantMarker) MAPV.hydrantMarker.setMap(null);
+      MAPV.hydrantMarker = new g.Marker({position: pos, map: map, title: title});
+      if (map.panTo) map.panTo(pos);
+      if (map.getZoom == null || map.getZoom() < 16) map.setZoom(17);
+      MAPV.hydrantOn = true;
+    });
+    return true;
+  }
+  function clearHydrantPin() {
+    if (MAPV && MAPV.hydrantMarker) {
+      MAPV.hydrantMarker.setMap(null);
+      MAPV.hydrantMarker = null;
+    }
+    if (MAPV) MAPV.hydrantOn = false;
+  }
+    function meshFrameFix(THREE, root, extras) {
     var ex = extras || {};
     if (ex.offset_utm10n) return ex;
     var box = new THREE.Box3().setFromObject(root);
@@ -757,7 +824,7 @@
     })();
     document.getElementById('page-label').textContent = shown;
     var c = view.counts || {};
-    document.getElementById('meta').textContent = 'Nearmap vertical' + (view.imagery && view.imagery.survey_date ? ' · survey ' + view.imagery.survey_date : '') +
+    document.getElementById('meta').textContent = 'Aerial imagery · vertical' + (view.imagery && view.imagery.survey_date ? ' · survey ' + view.imagery.survey_date : '') +
       ' · ' + (c.cameras || 0) + ' cameras, ' + (c.zones_placed || 0) + ' alarm devices, ' + (c.assets_placed || 0) + ' logged assets and ' + (c.insights || 0) +
       ' takeaways · camera positions and 90° views are estimates, not measured';
     panel = document.getElementById('panel');
@@ -1107,6 +1174,11 @@
           syncLayerButtons();
         },
         setMode: setMode,
+        showHydrantPin: showHydrantPin,
+        clearHydrantPin: clearHydrantPin,
+        hasHydrant: hasHydrant,
+        geoFrac: geoFrac,
+        canGeoPlace: function () { return !!(V && V.map && V.map.bin); },
         // The saved still for a camera key, as a blob URL, or null. Decrypted once, then reused.
         still: function (camKey) {
           var row = V.stills && V.stills[camKey];
@@ -1167,11 +1239,16 @@
         configured: !!(MAPV && MAPV.configured),
         ready: !!(MAPV && MAPV.ready),
         error: MAPV ? MAPV.error : '',
+        hydrantPinned: !!(MAPV && MAPV.hydrantOn),
+        hasHydrant: hasHydrant(),
         // what is on top of the map: nothing but the map's own controls
         overlays: !!(SCROLLERM && SCROLLERM.querySelector('.badge, .ft'))
       };
     },
-    setMode: setMode
+    setMode: setMode,
+    showHydrantPin: showHydrantPin,
+    clearHydrantPin: clearHydrantPin,
+    hasHydrant: hasHydrant
   };
   global.SAFE_PASS3_3D = {
     snapshot: function () {

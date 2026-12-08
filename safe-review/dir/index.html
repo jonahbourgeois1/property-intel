@@ -220,10 +220,10 @@ a.card:focus{outline:2px solid var(--accent);outline-offset:2px}
       <div class="dash-stages" id="dash-stages"></div>
       <p class="dash-note" id="dash-note">Completion is the share of Lane 1 steps done (12 steps: 0-10, including 2b), averaged equally across lots.</p>
       <div class="nm" id="dash-nearmap" hidden>
-        <div class="eyebrow">Nearmap exports</div>
+        <div class="eyebrow">Aerial imagery exports</div>
         <div class="nm-rows" id="dash-nm-rows"></div>
         <p class="dash-note" id="dash-nm-credits"></p>
-        <p class="dash-note" id="dash-nm-note">Gap captures are not recorded in Lane 1 lot folders, so they are not counted. Measurements and GIS layers are not Nearmap exports.</p>
+        <p class="dash-note" id="dash-nm-note">Gap captures are not recorded in Lane 1 lot folders, so they are not counted. Measurements and GIS layers are not aerial imagery exports.</p>
       </div>
     </section>
     <p class="note" id="qnote">Open questions are unanswered reviewer questions. If you have already unlocked a report in this browser on this site, the open count updates from those saved answers. Otherwise every question is shown as open. Pre-answers from the data still need a reviewer pick.</p>
@@ -274,7 +274,7 @@ window.SAFE_REVIEW_DIRECTORY = {
         "views": 5,
         "views_total": 5,
         "ai": true,
-        "scores": true,
+        "scores": false,
         "mesh": true,
         "dsm": false
       },
@@ -2404,7 +2404,8 @@ window.SAFE_REVIEW_DIRECTORY = {
       }
     }
   },
-  "lane3_label": "Lane 2 (takeaways)"
+  "lane3_label": "Lane 2 (takeaways)",
+  "cache_v": "403027c9ddd41f7e"
 };
 </script>
 <script>
@@ -2516,7 +2517,7 @@ window.SAFE_REVIEW_DIRECTORY = {
           '</div>';
       }).join('');
     }
-    renderNearmap(prog.nearmap || {}, n);
+    renderAerial(prog.nearmap || {}, n);
   }
 
   function fmtCount(n) {
@@ -2525,7 +2526,7 @@ window.SAFE_REVIEW_DIRECTORY = {
     return new Intl.NumberFormat('en-US').format(v);
   }
 
-  function renderNearmap(nm, nLots) {
+  function renderAerial(nm, nLots) {
     const root = document.getElementById('dash-nearmap');
     const rows = document.getElementById('dash-nm-rows');
     if (!root || !rows) return;
@@ -2680,6 +2681,17 @@ window.SAFE_REVIEW_DIRECTORY = {
     return name ? String(name) : 'Lane 2 (takeaways)';
   }
 
+
+  function withBust(href) {
+    var v = DATA && DATA.cache_v;
+    if (!href || !v) return href;
+    var parts = String(href).split('#');
+    var base = parts[0];
+    var hash = parts.length > 1 ? '#' + parts.slice(1).join('#') : '';
+    base += (base.indexOf('?') >= 0 ? '&' : '?') + 'v=' + encodeURIComponent(String(v));
+    return base + hash;
+  }
+
   function pass2Links(code, lotKey, lane3Href, pass3Href) {
     const row = (DATA.lane2 || []).find(function (r) { return r && r.code === code; });
     const keyAttr = lotKey ? ' data-lot-key="' + esc(lotKey) + '"' : '';
@@ -2696,7 +2708,7 @@ window.SAFE_REVIEW_DIRECTORY = {
       html += '<span class="k l3k">Earlier versions</span>' + earlier.join('');
     }
     if (pass3Href) {
-      html += '<span class="k l3k">Lane 3</span><a class="p2 p3"' + keyAttr + ' href="' + esc(pass3Href) + '" title="Lane 3 property canvas">Lane 3 (property canvas)</a>';
+      html += '<span class="k l3k">Lane 3</span><a class="p2 p3"' + keyAttr + ' href="' + esc(withBust(pass3Href)) + '" title="Lane 3 property canvas">Lane 3 (property canvas)</a>';
     }
     if (!html) return '';
     return '<div class="p2-links">' + html + '</div>';
@@ -2711,7 +2723,7 @@ window.SAFE_REVIEW_DIRECTORY = {
       return;
     }
     el.innerHTML = rows.map(function (lot) {
-      const href = lot.pass3_href;
+      const href = withBust(lot.pass3_href);
       const keyAttr = lot.lot_key ? ' data-lot-key="' + esc(lot.lot_key) + '"' : '';
       return '<div class="card off">' +
         '<div class="hd"><div><h2>' + esc(lot.code) + ' <span>· ' + esc(lot.label) + '</span></h2>' +

@@ -117,6 +117,20 @@
     return node;
   }
   function geoKey(g) { return g && g.ref ? g.ref : null; }
+  function isTakeaway(it) { return !it || it.role !== 'questions'; }
+  function takeawaysOf(items) { return (items || []).filter(isTakeaway); }
+  function questionsOf(it) { return (it && it.questions) || []; }
+  function allQuestions(sections) {
+    var out = [];
+    TABS.slice(1).forEach(function (t) {
+      ((sections[t[2]] || {}).items || []).forEach(function (it) {
+        questionsOf(it).forEach(function (q) {
+          out.push({el: t[2], item: it, id: q.id || it.id, text: q.text || q});
+        });
+      });
+    });
+    return out;
+  }
   function mapPanel(key, view, element, items) {
     var fig = el('figure');
     var frame = el('div', 'frame');
@@ -212,20 +226,29 @@
     if (it.confidence) h.appendChild(el('span', 'tag ' + it.confidence, it.confidence + ' confidence'));
     card.appendChild(h);
     card.appendChild(el('p', 'take', it.takeaway || ''));
-    function list(title, rows, cls) {
+    if ((it.followup || '').trim()) card.appendChild(el('p', 'follow', it.followup.trim()));
+    function list(title, rows, cls, collapsed) {
       if (!rows || !rows.length) return;
-      card.appendChild(el('h4', '', title));
       var ul = el('ul', cls || '');
       rows.forEach(function (t) { ul.appendChild(el('li', '', t)); });
+      if (collapsed) {
+        var rests = el('details', 'rests');
+        rests.appendChild(el('summary', '', title));
+        rests.appendChild(ul);
+        card.appendChild(rests);
+        return;
+      }
+      card.appendChild(el('h4', '', title));
       card.appendChild(ul);
     }
-    list('Why', it.support);
+    list('What it rests on', it.support, '', true);
     if (it.geo && it.geo.length) {
       card.appendChild(el('h4', '', 'Where'));
       var chips = el('div', 'chips');
       it.geo.forEach(function (g) { chips.appendChild(chip(element, g, card)); });
       card.appendChild(chips);
     }
+    list('Questions for you', (it.questions || []).map(function (q) { return q.text || q; }), 'rec');
     list('Recommendations', it.recommendations, 'rec');
     var refs = (it.geo || []).map(geoKey).filter(Boolean);
     card.addEventListener('mouseenter', function () {
@@ -262,8 +285,11 @@
       return text || view.label || 'Lane 2 · Takeaways and recommendations';
     })();
     if (labelEl) labelEl.textContent = shown;
-    if (meta) meta.textContent = 'Takeaways and recommendations · 5 per SAFE section · built ' + String(view.built_at || '').slice(0, 10);
     var sections = view.sections || {};
+    var qAll = allQuestions(sections);
+    var takeN = 0;
+    TABS.slice(1).forEach(function (t) { takeN += takeawaysOf(((sections[t[2]] || {}).items || [])).length; });
+    if (meta) meta.textContent = takeN + ' takeaways · ' + qAll.length + ' questions for you · built ' + String(view.built_at || '').slice(0, 10);
     TABS.forEach(function (t) {
       var b = el('button', 'tab');
       b.type = 'button';
@@ -276,7 +302,14 @@
       b.appendChild(document.createTextNode(t[1]));
       if (t[2]) {
         var sec = sections[t[2]] || {};
-        b.appendChild(el('span', 'n', sec.present ? String((sec.items || []).length) : '–'));
+        if (!sec.present) {
+          b.appendChild(el('span', 'n', '–'));
+        } else {
+          var takes = takeawaysOf(sec.items || []);
+          var qn = 0;
+          (sec.items || []).forEach(function (it) { qn += questionsOf(it).length; });
+          b.appendChild(el('span', 'n', qn ? (takes.length + ' · ' + qn) : String(takes.length)));
+        }
       }
       b.addEventListener('click', function () { show(t[0], true); });
       if (tabs) tabs.appendChild(b);
@@ -285,7 +318,7 @@
     var ov = el('section', 'page');
     ov.id = 'p-overview';
     ov.appendChild(el('h2', '', 'Takeaways at a glance'));
-    ov.appendChild(el('p', 'lede', 'Each SAFE section has five takeaways, drawn only from existing Lanes 1-2 content for this property. Security includes access and emergency response. Environment items are observations for the owner to weigh.'));
+    ov.appendChild(el('p', 'lede', 'Takeaways are observations about the property or recommendations. Questions that ask you for information are kept separate, with their SAFE tag (A is Assets), and they have no takeaway pin. Drawn only from existing Lanes 1-2 content for this property. Security includes access and emergency response. Environment items are observations for the owner to weigh.'));
     var row = el('div', 'overrow');
     TABS.slice(1).forEach(function (t) {
       var sec = sections[t[2]] || {};
@@ -300,7 +333,10 @@
         b.appendChild(el('p', 'empty', 'Draft not in yet.'));
       } else {
         var ol = el('ol');
-        (sec.items || []).forEach(function (it) { ol.appendChild(el('li', '', it.title || it.takeaway || '')); });
+        takeawaysOf(sec.items || []).forEach(function (it) { ol.appendChild(el('li', '', it.title || it.takeaway || '')); });
+        var qn = 0;
+        (sec.items || []).forEach(function (it) { qn += questionsOf(it).length; });
+        if (qn) b.appendChild(el('p', 'note', qn + (qn === 1 ? ' question for you' : ' questions for you')));
         b.appendChild(ol);
       }
       b.addEventListener('click', function () { show(t[0], true); });
@@ -308,14 +344,14 @@
     });
     ov.appendChild(row);
     var all = [];
-    TABS.slice(1).forEach(function (t) { ((sections[t[2]] || {}).items || []).forEach(function (it) { all.push(it); }); });
+    TABS.slice(1).forEach(function (t) { takeawaysOf((sections[t[2]] || {}).items || []).forEach(function (it) { all.push(it); }); });
     var ovmap = el('div', 'split');
     var mc = el('div', 'mapcol');
     mc.appendChild(mapPanel(key, view, 'overview', all));
     ovmap.appendChild(mc);
     var side = el('div');
     TABS.slice(1).forEach(function (t) {
-      ((sections[t[2]] || {}).items || []).forEach(function (it) {
+      takeawaysOf((sections[t[2]] || {}).items || []).forEach(function (it) {
         var s = el('div', 'syn');
         s.style.setProperty('--c', COLOR[t[2]]);
         var h = el('h3');
@@ -323,6 +359,7 @@
         h.appendChild(document.createTextNode(it.title || ''));
         s.appendChild(h);
         s.appendChild(el('p', 'note', it.takeaway || ''));
+        if ((it.followup || '').trim()) s.appendChild(el('p', 'follow', it.followup.trim()));
         var refs = (it.geo || []).map(geoKey).filter(Boolean);
         s.addEventListener('mouseenter', function () { highlight('overview', refs); });
         s.addEventListener('mouseleave', function () { highlight('overview', []); });
@@ -332,6 +369,20 @@
     });
     ovmap.appendChild(side);
     ov.appendChild(ovmap);
+    if (qAll.length) {
+      ov.appendChild(el('h2', '', 'Questions for you'));
+      ov.appendChild(el('p', 'lede', 'Information only you can provide. Each keeps its SAFE tag and has no takeaway pin on the map.'));
+      qAll.forEach(function (q) {
+        var s = el('div', 'syn');
+        s.style.setProperty('--c', COLOR[q.el]);
+        var h = el('h3');
+        h.appendChild(el('span', 'safe', q.id || q.el));
+        h.appendChild(document.createTextNode(NAMES[q.el] || q.el));
+        s.appendChild(h);
+        s.appendChild(el('p', 'note', q.text));
+        ov.appendChild(s);
+      });
+    }
     if (pages) pages.appendChild(ov);
     // sections
     TABS.slice(1).forEach(function (t) {
@@ -347,7 +398,7 @@
         return;
       }
       if (k === 'A' && (view.assets_logged || []).length) {
-        pg.appendChild(el('p', 'lede', 'Level 1 logs five assets. The five takeaways below come from what the five show together, not one per asset.'));
+        pg.appendChild(el('p', 'lede', 'Level 1 logs five assets. The takeaways below come from what the five show together, not one per asset. Open items that ask you for information are listed as questions, not takeaways.'));
         var al = el('div', 'assetlist');
         (view.assets_logged || []).forEach(function (a) {
           var c = el('div', 'asset');
@@ -367,12 +418,17 @@
       if (k === 'E') pg.appendChild(el('p', 'lede', 'Observations only. Each recommendation is framed as a decision for the owner.'));
       var split = el('div', 'split');
       var mcol = el('div', 'mapcol');
-      var mapItems = (sec.items || []).slice();
+      var mapItems = takeawaysOf(sec.items || []).slice();
       if (k === 'A') mapItems = mapItems.concat((view.assets_logged || []).map(function (a) { return {geo: a.geo || []}; }));
       mcol.appendChild(mapPanel(key, view, k, mapItems));
       split.appendChild(mcol);
       var panel = el('div');
-      (sec.items || []).forEach(function (it, i) { panel.appendChild(itemCard(k, it, i + 1)); });
+      takeawaysOf(sec.items || []).forEach(function (it, i) { panel.appendChild(itemCard(k, it, i + 1)); });
+      var onlyQ = (sec.items || []).filter(function (it) { return !isTakeaway(it); });
+      if (onlyQ.length) {
+        panel.appendChild(el('h3', '', 'Questions for you'));
+        onlyQ.forEach(function (it, i) { panel.appendChild(itemCard(k, it, i + 1)); });
+      }
       split.appendChild(panel);
       pg.appendChild(split);
       if (pages) pages.appendChild(pg);

@@ -15,7 +15,25 @@
   'use strict';
   var CFG = global.SAFE_REVIEW_CONFIG || {};
   var KEY = 'safe-customer-v1:' + String(CFG.lot_key || '');
-  var PAGES = [['assessment', 'SAFE Assessment'], ['devices', 'Devices'], ['whats-new', "What's new"]];
+  // Assess / Monitor / Respond / My Property (Option A). The level only sets how much each tab holds.
+  // Jonah, Dec 3 14:01: everything is open up to Level 1; Virtual Patrol is shown as above Level 1.
+  var LEVEL = 1;
+  var TOP = [
+    ['home', 'Home', 'index.html'],
+    ['assess', 'Assess', 'customer-assessment.html'],
+    ['monitor', 'Monitor', 'customer-monitor.html#today'],
+    ['respond', 'Respond', 'customer-respond.html#plan'],
+    ['property', 'My Property', 'customer-property.html']
+  ];
+  var GROUP_OF = {home: 'home', assessment: 'assess', monitor: 'monitor', devices: 'monitor', 'whats-new': 'monitor', respond: 'respond', property: 'property'};
+  var SUBNAV = {
+    assess: [['findings', 'Findings', 'customer-assessment.html#assessment'], ['questions', 'Questions', 'customer-assessment.html#questions']],
+    monitor: [['today', 'Today', 'customer-monitor.html#today'], ['devices', 'Devices', 'customer-devices.html'],
+      ['community', 'Community', 'customer-whats-new.html'], ['changes', 'Changes', 'customer-monitor.html#changes'],
+      ['patrol', 'Patrol', 'customer-monitor.html#patrol'], ['incidents', 'Incidents', 'customer-monitor.html#incidents']],
+    respond: [['plan', 'Action plan', 'customer-respond.html#plan'], ['response', 'Response plan', 'customer-respond.html#response']],
+    property: []
+  };
   var ASK = /^(please\s+|owner:\s*)?(tell us|confirm|mark|let us know)\b/i;
   var DOORS = {door: 1, overhead_door: 1};
   var A = null, PAGE = null, el = null;
@@ -37,6 +55,21 @@
   function save() {
     mem = S;
     try { global.localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* in memory only */ }
+  }
+  // A small JSON store per tab (Respond, My Property), in this browser only. Nothing is sent anywhere.
+  var STORE_MEM = {};
+  function store(name) {
+    var k = 'safe-amr-v1:' + String(CFG.lot_key || '') + ':' + name;
+    return {
+      get: function (fallback) {
+        try { var raw = global.localStorage.getItem(k); if (raw) return JSON.parse(raw); } catch (e) { /* memory only */ }
+        return STORE_MEM[k] !== undefined ? STORE_MEM[k] : fallback;
+      },
+      set: function (val) {
+        STORE_MEM[k] = val;
+        try { global.localStorage.setItem(k, JSON.stringify(val)); return true; } catch (e) { return false; }
+      }
+    };
   }
   function uid() { return 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function changed() {
@@ -153,6 +186,7 @@
   }
   function camerasToCheck() { return cameras().filter(function (c) { return c.status === 'estimated' && !findAdd('camera', c.key); }); }
   var ASKS = null;
+  var CUSTOMER_ASK_CAP = 10;
   function asks() {
     if (ASKS) return ASKS;
     ASKS = [];
@@ -161,15 +195,19 @@
         (it.questions || []).forEach(function (q) {
           var text = q && (q.text || q) || '';
           if (!text) return;
-          if (it.id === 'S2') text = fillS2Count(text);
-          ASKS.push({id: q.id || (it.id + '.q'), ins: it, text: text, yn: /\b(whether|if)\b/i.test(text), el: it.el, count: q.count_in_finish !== false, options: q.options || null, look_at: q.look_at || ''});
+          if (q && q.customer === false) return;
+          if (it.id === 'S2' || it.id === 'S2Q') text = fillS2Count(text);
+          ASKS.push({id: q.id || (it.id + '.q'), ins: it, text: text, yn: /\b(whether|if)\b/i.test(text), el: it.el, count: q.count_in_finish !== false, options: q.options || null, look_at: q.look_at || '', customer: q.customer !== false});
         });
         return;
       }
       (it.recommendations || []).forEach(function (text, i) {
-        if (ASK.test(text)) ASKS.push({id: it.id + '.' + (i + 1), ins: it, text: text, yn: /\b(whether|if)\b/i.test(text), el: it.el, count: true});
+        var flags = it.customer_ask_flags;
+        if (flags && flags[i] === false) return;
+        if (ASK.test(text)) ASKS.push({id: it.id + '.' + (i + 1), ins: it, text: text, yn: /\b(whether|if)\b/i.test(text), el: it.el, count: true, customer: !flags || flags[i] !== false});
       });
     });
+    if (ASKS.length > CUSTOMER_ASK_CAP) ASKS = ASKS.slice(0, CUSTOMER_ASK_CAP);
     return ASKS;
   }
   function openAsks() { return asks().filter(function (q) { return !findAdd('answer', q.id); }); }
@@ -283,7 +321,7 @@
     return r;
   }
   function stages(stage) {
-    var steps = ['Added by you', 'In review', 'In your report'], at = stage === 'report' ? 2 : 1;
+    var steps = ['Added', 'In review', 'In the report'], at = stage === 'report' ? 2 : 1;
     var ol = el('ol', 'cx-stages');
     ol.setAttribute('aria-label', 'Review progress: ' + steps[at]);
     steps.forEach(function (s, i) { var li = el('li', i <= at ? 'on' : '', s); if (i === at) li.setAttribute('aria-current', 'step'); ol.appendChild(li); });
@@ -306,6 +344,8 @@
     panel.replaceChildren();
     panel.style.setProperty('--c', color || '#C9A96E');
     panel.appendChild(el('div', 'sub', sub));
+    var tabs = sectionTabs();
+    if (tabs) panel.appendChild(tabs);
   }
   function tabs(items, current, pick, label) {
     var box = el('div', 'cx-tabs');
@@ -382,11 +422,11 @@
     if (q.look_at) box.appendChild(el('p', 'meta', q.look_at));
     var ans = findAdd('answer', q.id);
     if (ans) {
-      box.appendChild(row(tag('Your answer: ' + ans.text + (ans.stage === 'review' ? ' · in review' : ' · in your report'), 'mine'),
+      box.appendChild(row(tag('Answer: ' + ans.text + (ans.stage === 'review' ? ' · in review' : ' · in the report'), 'mine'),
         btn('Change', function () { removeAdd(ans.id); }, 'quiet')));
     } else if (typing === q.id) {
       var form = el('form', 'cx-inline'), input = el('input', 'cx-input');
-      input.type = 'text'; input.setAttribute('aria-label', 'Your answer');
+      input.type = 'text'; input.setAttribute('aria-label', 'Answer');
       var saveBtn = el('button', 'cx-btn cx-primary', 'Save'); saveBtn.type = 'submit';
       form.appendChild(input); form.appendChild(saveBtn);
       form.appendChild(btn('Cancel', function () { typing = null; A.redraw(); }, 'quiet'));
@@ -411,37 +451,15 @@
   }
   // The takeaway panel every customer page uses: the report's own text, with its questions set apart.
   function insightPanel(it, panel) {
+    // Takeaway pin: headline, the one-sentence finding, and its follow-up. Questions stay on the
+    // Questions tab. Nearby-region context is omitted.
     panel.replaceChildren();
     panel.style.setProperty('--c', A.colors[it.el]);
     panel.appendChild(A.back());
-    var sub = el('div', 'sub', A.names[it.el] + ' · ' + it.id);
-    if (it.confidence) sub.appendChild(el('span', 'conf', it.confidence + ' confidence'));
-    panel.appendChild(sub);
+    panel.appendChild(el('div', 'sub', A.names[it.el] + ' · ' + it.id));
     panel.appendChild(el('h2', '', it.title));
     panel.appendChild(el('p', 'take', it.id === 'S2' ? fillS2Count(it.takeaway) : it.takeaway));
     if ((it.followup || '').trim()) panel.appendChild(el('p', 'follow', it.followup.trim()));
-    var qs = asksFor(it);
-    if (qs.length) {
-      panel.appendChild(el('h3', '', 'Only you can tell us'));
-      qs.forEach(function (q) { panel.appendChild(questionBox(q, false)); });
-    }
-    if ((it.support || []).length) {
-      var rests = el('details', 'rests');
-      rests.appendChild(el('summary', '', 'What it rests on'));
-      rests.appendChild(A.list(it.support));
-      panel.appendChild(rests);
-    }
-    var rest = otherRecs(it);
-    if (rest.length) { panel.appendChild(el('h3', '', 'Worth considering')); panel.appendChild(A.list(rest)); }
-    panel.appendChild(el('h3', '', 'Where on the property'));
-    var cs = el('div', 'chips');
-    (it.geo || []).forEach(function (g) {
-      var mine = g.key ? located(g.key) : null;
-      cs.appendChild(A.chip(mine && mine.kind === 'place' ? {key: g.key, label: g.label, note: 'placed by you' + (mine.stage === 'review' ? ' · in review' : ''), placed: true} : g));
-    });
-    panel.appendChild(cs);
-    if (it.el === 'E') panel.appendChild(el('p', 'meta', A.notes.E));
-    panel.appendChild(row(btn('Ask about this', function () { K.chat.about(it.title, it.takeaway, null); })));
     return true;
   }
   var toastTimer = null;
@@ -466,7 +484,7 @@
     A.setMode('2d');
     PLACING = {label: label, done: done};
     document.getElementById('stage').classList.add('cx-placing');
-    hintBox.replaceChildren(el('span', '', label + '. Tap the image. A rough spot is fine.'), btn('Cancel', stopPlacing, 'quiet'));
+    hintBox.replaceChildren(el('span', '', label + '. Select a point on the image.'), btn('Cancel', stopPlacing, 'quiet'));
     hintBox.hidden = false;
     if (isPhone()) setIntel(false);   // the map is what the owner taps, so the sheet goes down
   }
@@ -497,20 +515,21 @@
     var open = A ? openAsks().length : 0;
     chat.count.textContent = open ? String(open) : '';
     chat.count.hidden = !open;
-    chat.fab.setAttribute('aria-label', 'Open the chat assistant (not connected yet)' + (open ? '. ' + open + ' ' + plural(open, 'question') + ' waiting' : ''));
+    chat.fab.setAttribute('aria-label', 'Open Q&A (Not connected, mockup)' + (open ? '. ' + open + ' ' + plural(open, 'question') + ' waiting' : ''));
     if (!chat.open) return;
     var b = chat.body;
     b.replaceChildren();
-    b.appendChild(el('p', 'cx-chat-note', 'Your chat assistant connects here. It is not connected on this page yet, so it cannot answer or save anything.'));
+    b.appendChild(el('p', 'cx-qa-banner cx-chat-note', 'Not connected, mockup'));
+    b.appendChild(el('p', 'meta', 'This is a mockup of a Q&A chat with the SAFE assistant. Nothing is sent over the network, and no Botpress script, key or URL is loaded.'));
     if (chat.topic) {
       var t = el('div', 'cx-msg cx-bot');
       t.appendChild(el('span', 'cx-chat-lbl', 'It will open on'));
       t.appendChild(el('b', '', chat.topic));
       b.appendChild(t);
     }
-    b.appendChild(el('p', 'meta', 'When it is connected, it will explain anything in your SAFE report, ask you its open questions one at a time, and take photos and notes about things the aerial image missed.'));
+    b.appendChild(el('p', 'meta', 'When connected, the assistant can walk through the questions in this report.'));
     var r = row();
-    if (open) { var q = el('a', 'cx-btn cx-primary', 'Answer ' + open + ' ' + plural(open, 'question') + ' in your SAFE Assessment'); q.href = href('index.html', 'questions'); r.appendChild(q); }
+    if (open) { var q = el('a', 'cx-btn cx-primary', 'Open ' + open + ' ' + plural(open, 'question') + ' in SAFE Assessment'); q.href = href('customer-assessment.html', 'questions'); r.appendChild(q); }
     if (r.children.length) b.appendChild(r);
   }
   function openChat() {
@@ -532,20 +551,37 @@
   function buildChat() {
     chat.count = el('span', 'cx-count'); chat.count.hidden = true;
     chat.fab = el('button', 'cx-fab'); chat.fab.type = 'button';
-    chat.fab.appendChild(el('span', '', 'Chat'));
+    chat.fab.appendChild(el('span', '', 'Q&A'));
     chat.fab.appendChild(chat.count);
     chat.fab.addEventListener('click', function () { chat.topic = null; openChat(); });
     var head = el('div', 'cx-chat-head'), title = el('div');
-    title.appendChild(el('b', '', 'Chat assistant'));
-    title.appendChild(el('small', '', 'Placeholder · not connected yet'));
+    title.appendChild(el('b', '', 'SAFE assistant'));
+    title.appendChild(el('small', '', 'Not connected, mockup'));
     head.appendChild(title); head.appendChild(btn('Close', closeChat, 'quiet'));
     chat.body = el('div', 'cx-log');
-    var form = el('div', 'cx-form'), input = el('input', 'cx-input');
-    input.type = 'text'; input.disabled = true; input.placeholder = 'Chat connects here'; input.setAttribute('aria-label', 'Message (chat not connected yet)');
-    var send = el('button', 'cx-btn cx-primary', 'Send'); send.type = 'button'; send.disabled = true;
+    var form = el('form', 'cx-form cx-qa-form'), input = el('input', 'cx-input');
+    input.type = 'text'; input.placeholder = 'Message (mockup, not sent)'; input.setAttribute('aria-label', 'Message (Not connected, mockup)');
+    var send = el('button', 'cx-btn cx-primary', 'Send (mock)'); send.type = 'submit';
     form.appendChild(input); form.appendChild(send);
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var text = (input.value || '').trim();
+      if (!text || !chat.body) return;
+      var you = el('div', 'cx-msg cx-you');
+      you.appendChild(el('span', 'cx-chat-lbl', 'You · mockup, not sent'));
+      you.appendChild(el('p', '', text));
+      chat.body.appendChild(you);
+      var bot = el('div', 'cx-msg cx-bot');
+      bot.appendChild(el('span', 'cx-chat-lbl', 'SAFE assistant · not connected, mockup'));
+      bot.appendChild(el('p', '', 'This mockup is not connected, so nothing was sent and no answer was returned.'));
+      chat.body.appendChild(bot);
+      input.value = '';
+      if (chat.body.scrollTop != null) chat.body.scrollTop = chat.body.scrollHeight;
+    });
     chat.panel = el('section', 'cx-chat'); chat.panel.hidden = true; chat.panel.tabIndex = -1;
-    chat.panel.setAttribute('role', 'dialog'); chat.panel.setAttribute('aria-label', 'Chat assistant (not connected yet)');
+    chat.panel.setAttribute('data-qa-mock', '1');
+    chat.panel.setAttribute('role', 'dialog'); chat.panel.setAttribute('aria-label', 'Q&A (Not connected, mockup)');
     chat.panel.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.stopPropagation(); closeChat(); chat.fab.focus(); } });
     chat.panel.appendChild(head); chat.panel.appendChild(chat.body); chat.panel.appendChild(form);
     chat.panel.appendChild(el('p', 'cx-chat-foot', 'This chat is not monitored for emergencies. In an emergency, call 911.'));
@@ -588,17 +624,59 @@
     setTimeout(function () { global.dispatchEvent(new Event('resize')); }, 350);
   }
   function revealIntel() { if (isPhone() && !intel.open) setIntel(true); }
+  // Which sub-section this page shows: a page id, or the hash for pages with in-page sections.
+  function currentSub() {
+    if (!PAGE) return '';
+    if (PAGE.id === 'devices') return 'devices';
+    if (PAGE.id === 'whats-new') return 'community';
+    if (PAGE.sub) return PAGE.sub();
+    return '';
+  }
+  function syncSubnav() {
+    var sn = document.querySelector('nav.cx-panel-subs');
+    if (!sn) return;
+    var cur = currentSub();
+    Array.prototype.forEach.call(sn.querySelectorAll('a'), function (a) {
+      var on = a.getAttribute('data-sub') === cur;
+      a.classList.toggle('on', on); a.classList.toggle('solo', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+  }
+  // Section links live in the panel (not under the top tabs). Assess already draws its own
+  // Assessment / Questions tabs, so it is skipped here.
+  function sectionTabs() {
+    var group = PAGE ? GROUP_OF[PAGE.id] : '';
+    var subs = SUBNAV[group] || [];
+    if (!subs.length || (PAGE && PAGE.id === 'assessment')) return null;
+    var sn = el('nav', 'cx-tabs cx-subtabs cx-panel-subs');
+    sn.setAttribute('aria-label', 'Sections');
+    var cur = currentSub();
+    subs.forEach(function (s) {
+      var a = el('a', 'tg' + (s[0] === cur ? ' on solo' : ''), s[1]);
+      a.href = href(s[2]);
+      a.setAttribute('data-sub', s[0]);
+      if (s[0] === cur) a.setAttribute('aria-current', 'page');
+      sn.appendChild(a);
+    });
+    return sn;
+  }
+  function refreshRibbon() { /* ribbon removed Dec 3 14:43 */ }
   function buildChrome() {
     var byId = function (id) { return document.getElementById(id); };
     var top = document.querySelector('header.top'), stage = byId('stage'), main = document.querySelector('main.grid');
     intel.main = main;
-    navBox = el('nav', 'cx-nav'); navBox.setAttribute('aria-label', 'Customer views');
-    PAGES.forEach(function (p) {
-      var a = el('a', 'tg' + (PAGE && PAGE.id === p[0] ? ' on solo' : ''), p[1]);
-      a.href = href(p[0] === 'assessment' ? 'index.html' : 'customer-' + p[0] + '.html');
-      if (PAGE && PAGE.id === p[0]) a.setAttribute('aria-current', 'page');
+    navBox = el('nav', 'cx-nav'); navBox.setAttribute('aria-label', 'Home, Assess, Monitor, Respond and My Property');
+    var group = PAGE ? GROUP_OF[PAGE.id] : '';
+    TOP.forEach(function (p) {
+      var a = el('a', 'tg cx-top' + (group === p[0] ? ' on solo' : ''), p[1]);
+      a.href = href(p[2]);
+      a.setAttribute('data-amr', p[0]);
+      if (group === p[0]) a.setAttribute('aria-current', 'page');
       navBox.appendChild(a);
     });
+    var lv = el('span', 'cx-level', 'Level ' + LEVEL);
+    lv.title = 'SAFE Level 1: aerial imagery and public records. Everything below is open up to Level 1.';
+    navBox.appendChild(lv);
     // On a phone the SAFE filters, layers and 2D/3D/Map toggle fold behind one button, so the image comes first.
     var bar = document.querySelector('nav.bar');
     var opts = el('button', 'tg cx-opts', 'Map options'); opts.type = 'button'; opts.setAttribute('aria-expanded', 'false');
@@ -642,11 +720,11 @@
     // A page that is not about the takeaways leaves their badges, and the SAFE filter that sorts them, off the image.
     if (PAGE && PAGE.badges === false) document.getElementById('app').classList.add('cx-nobadges');
     // A page may set its own look (the SAFE Assessment draws pins only, with the map on the other side).
-    if (PAGE && PAGE.cls) document.getElementById('app').classList.add(PAGE.cls);
+    if (PAGE && PAGE.cls) String(PAGE.cls).split(/\s+/).filter(Boolean).forEach(function (c) { document.getElementById('app').classList.add(c); });
     if (PAGE) {
       document.getElementById('page-label').textContent = PAGE.title;
       document.title = PAGE.title + ' · ' + A.shown;
-      document.getElementById('foot').textContent = 'SAFE · your home as your alarm system and an aerial image show it · observations, not an inspection · in an emergency, call 911';
+      document.getElementById('foot').textContent = 'SAFE · observations from the alarm system and an aerial image, not an inspection · in an emergency, call 911';
       if (PAGE.layers) A.showLayers(PAGE.layers);
     }
     buildChrome();
@@ -678,6 +756,8 @@
   K.tabs = tabs; K.hashTab = hashTab; K.href = href; K.stillBox = stillBox; K.stillLabel = stillLabel; K.questionBox = questionBox; K.insightPanel = insightPanel;
   K.place = place; K.stopPlacing = stopPlacing; K.placing = function () { return !!PLACING; };
   K.setIntel = setIntel;
+  K.store = store; K.level = LEVEL; K.refreshRibbon = refreshRibbon; K.syncSubnav = syncSubnav;
+  K.view = view;
   K.chat = {
     open: function () { chat.topic = null; openChat(); },
     about: function (title) { chat.topic = title || null; openChat(); }
