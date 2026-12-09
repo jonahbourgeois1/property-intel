@@ -1,5 +1,10 @@
 # H1 Lane 3 viewer changes
 
+## 2026-12-09 — Keep Q&A clear of Cameras
+
+- **What and why:** The floating Q&A button hides while the Cameras strip or expanded grid is open. It returns when Cameras closes.
+- **Files and checks:** The Monitor script and its cache tag changed. Verified both camera layouts, closing and reopening Cameras, and Q&A on Community in desktop and phone Chromium.
+
 ## 2026-12-09 — Keep the hosted Monitor Samples clear
 
 - **What and why:** The hosted Community panel explains where to find public updates. The camera strip shows saved stills or an explicit placeholder, never a live connection. On phones the expanded strip leaves room for Menu above its Sample label.

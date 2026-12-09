@@ -110,6 +110,7 @@
       '#app.cx-hub .cx-hub-community{display:none!important}',
       '#app.cx-hub.cx-hub-on-community .cx-hub-community{display:flex!important}',
       '#app.cx-hub.cx-hub-on-cameras .cx-hub-strip{display:flex!important}',
+      'body:has(#app.cx-hub-on-cameras) > .cx-fab{display:none!important}',
       '@media (min-width:901px){body.cx-hub-page .cx-fab,body.cx-hub-page .cx-chat{right:16px!important;bottom:calc(var(--hub-strip,12px) + 16px)!important}}',
       '.cx-hub-rail{position:absolute;z-index:25;top:var(--hub-top,12px);right:56px;display:flex;flex-direction:column;gap:4px;width:220px;max-height:calc(100% - var(--hub-strip,12px) - 24px);overflow:auto;overscroll-behavior:contain;padding:6px;box-sizing:border-box;background:rgba(10,14,20,.74);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);border:1px solid rgba(255,255,255,.14);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45)}',
       '#app.cx-hub.cx-hub-dopen .cx-hub-rail{right:calc(min(380px,32%) + 70px)}',
