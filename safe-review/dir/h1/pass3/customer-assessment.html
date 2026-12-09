@@ -33,6 +33,8 @@ h1,h2,h3,.eyebrow{font-family:var(--serif);font-weight:500;letter-spacing:.14em;
 #lock button:disabled{opacity:.65;cursor:wait}
 #lock .err{color:var(--miss);font-size:13px;min-height:20px;margin-top:8px}
 #lock[hidden]{display:none}
+#lock[data-opening] .box,#lock:not([data-opening]) .opening{display:none}
+@media (scripting:none){#lock .opening{display:none}}
 .band{display:flex;height:4px}.band i{flex:1}.band .s{background:var(--s)}.band .a{background:var(--a)}.band .f{background:var(--f)}.band .e{background:var(--e)}
 [hidden]{display:none!important}
 /* app */
@@ -763,7 +765,9 @@ svg .refs .ft.cx-own-area polyline{fill:none}
 </style>
 </head>
 <body>
-<div id="lock">
+<div id="lock" data-opening>
+  <p class="opening" role="status">Opening SAFE&hellip;</p>
+  <noscript><p>JavaScript is required to open this page.</p></noscript>
   <div class="box">
     <div class="band"><i class="s"></i><i class="a"></i><i class="f"></i><i class="e"></i></div>
     <div class="eyebrow">Lane 3 · Property Canvas</div>
@@ -793,7 +797,7 @@ svg .refs .ft.cx-own-area polyline{fill:none}
   <footer class="w ft-foot" id="foot"></footer>
 </div>
 <script src="review-config.js?v=1e85ea14c408e9f0"></script>
-<script src="vendor/three-viewer.js?v=1e85ea14c408e9f0"></script><script src="vendor/customer-kit.js?v=339e9c3933921c2c"></script><script src="vendor/customer-assessment.js?v=eb5aeb9713942a62"></script><script src="vendor/customer-engine.js?v=bb47cf765e6e"></script>
+<script src="vendor/three-viewer.js?v=1e85ea14c408e9f0"></script><script src="vendor/customer-kit.js?v=339e9c3933921c2c"></script><script src="vendor/customer-assessment.js?v=eb5aeb9713942a62"></script><script src="vendor/customer-engine.js?v=6a040b71c1aa8492"></script>
 <script src="vendor/customer-ortho-local.js?v=a2f0c53e8aa26ba9"></script>
 <script src="vendor/customer-topbar-local.js?v=654df37182811ba2"></script>
 <script src="vendor/customer-units-local.js?v=27a23dd7a1ff"></script>

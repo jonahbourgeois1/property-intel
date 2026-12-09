@@ -1286,6 +1286,11 @@
       return {meshes: n, maps: maps, types: types, imgs: imgs};
     }
   };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else boot();
+  // Keep the passphrase form out of the first paint while boot restores the session.
+  async function start() {
+    try { await boot(); }
+    finally { document.getElementById('lock').removeAttribute('data-opening'); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })(window);
