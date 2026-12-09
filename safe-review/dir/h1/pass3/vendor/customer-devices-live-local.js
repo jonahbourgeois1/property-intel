@@ -14,11 +14,10 @@
 (function (global) {
   'use strict';
   var RELAY = 'http://127.0.0.1:8766';
-  var LB_LOCAL = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(String(global.location && global.location.hostname || ''));
-  function lbFetch(u, o) { return LB_LOCAL ? fetch(u, o) : Promise.reject(new Error('local viewer only')); }
+  var LOCAL_VIEWER = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(global.location.hostname);
   var DEFAULT_MAX = 12;
   var RETRY_MS = [1200, 2500, 5000, 8000, 15000];
-  var relay = {ok: false, probed: false, available: {}, probing: null, max: DEFAULT_MAX, limitHit: false};
+  var relay = {ok: false, probed: !LOCAL_VIEWER, available: {}, probing: null, max: DEFAULT_MAX, limitHit: false};
   var livePlaying = [];
   var failed = {};        // n -> true after the retries are used up (until the page or layout changes)
   var pageKey = null;
@@ -38,11 +37,12 @@
     return true;
   }
   function probe() {
+    if (!LOCAL_VIEWER) return Promise.resolve();
     if (relay.probing) return relay.probing;
     var ctrl, timer;
     try { ctrl = new AbortController(); } catch (e) { ctrl = null; }
     timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 2500);
-    relay.probing = lbFetch(RELAY + '/health', {
+    relay.probing = fetch(RELAY + '/health', {
       signal: ctrl ? ctrl.signal : undefined,
       cache: 'no-store',
       mode: 'cors',
@@ -235,8 +235,9 @@
     });
   }
   function openMux(key, gen) {
+    if (!LOCAL_VIEWER) return;
     try { mux.ctrl = new AbortController(); } catch (e) { mux.ctrl = null; }
-    lbFetch(RELAY + '/mux?cams=' + key + '&c=' + Date.now().toString(36), {
+    fetch(RELAY + '/mux?cams=' + key + '&c=' + Date.now().toString(36), {
       mode: 'cors', cache: 'no-store', referrerPolicy: 'no-referrer',
       signal: mux.ctrl ? mux.ctrl.signal : undefined
     }).then(function (r) {

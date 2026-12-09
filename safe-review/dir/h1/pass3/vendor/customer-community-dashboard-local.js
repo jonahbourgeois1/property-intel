@@ -4,8 +4,7 @@
 (function (global) {
   'use strict';
   var SERVICE = 'http://127.0.0.1:8767';
-  var LB_LOCAL = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(String(global.location && global.location.hostname || ''));
-  function lbFetch(u, o) { return LB_LOCAL ? fetch(u, o) : Promise.reject(new Error('local viewer only')); }
+  var LOCAL_VIEWER = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(global.location.hostname);
   var CATS = [
     ['police', 'Police', '#60a5fa'],
     ['wildfire', 'Wildfire', '#f97316'],
@@ -60,12 +59,12 @@
   function itemTime(it) { var t = Date.parse(it.date || ''); return isNaN(t) ? null : t; }
 
   function load() {
-    if (loading || data || failed) return;
+    if (!LOCAL_VIEWER || loading || data || failed) return;
     loading = true;
     var ctrl = null;
     try { ctrl = new AbortController(); } catch (e) { ctrl = null; }
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 8000);
-    lbFetch(SERVICE + '/dashboard', {signal: ctrl ? ctrl.signal : undefined, cache: 'no-store', mode: 'cors'})
+    fetch(SERVICE + '/dashboard', {signal: ctrl ? ctrl.signal : undefined, cache: 'no-store', mode: 'cors'})
       .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
       .then(function (d) { data = d && d.ok ? d : null; failed = !data; })
       .catch(function () { failed = true; })
@@ -387,7 +386,10 @@
     box.replaceChildren();
     box.appendChild(el('h2', '', 'Local events dashboard · Sample'));
     if (!data) {
-      box.appendChild(el('p', 'cx-ld-sub', failed ? 'Sample · community feed is not connected on the hosted viewer.' : 'Loading the local events feed…'));
+      var message = !LOCAL_VIEWER
+        ? 'Live community updates are not connected in this viewer. Use the public sources below for police, wildfire, road, weather and emergency updates.'
+        : (failed ? 'The local events feed is not reachable here.' : 'Loading the local events feed…');
+      box.appendChild(el('p', 'cx-ld-sub', message));
       box.appendChild(footer());
       return;
     }

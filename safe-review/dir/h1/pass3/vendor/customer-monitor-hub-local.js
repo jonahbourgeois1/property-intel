@@ -38,8 +38,7 @@
 
   var RELAY = 'http://127.0.0.1:8766';
   var FEED = 'http://127.0.0.1:8767';
-  var LB_LOCAL = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(String(global.location && global.location.hostname || ''));
-  function lbFetch(u, o) { return LB_LOCAL ? fetch(u, o) : Promise.reject(new Error('local viewer only')); }
+  var LOCAL_VIEWER = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(global.location.hostname);
   var SVGNS = 'http://www.w3.org/2000/svg';
   var INCIDENT_TYPES = /verification|signal|alarm|intrusion|panic|fire|sensor/i;
   var BAND_LABEL = {lt05: 'Under 0.5 mi', '05to3': '0.5–3 mi', '3to15': '3–15 mi', gt15: 'Over 15 mi', none: 'Area-wide (no point location)'};
@@ -68,8 +67,8 @@
     unplaced: ['Devices', 'Devices list']
   };
   var UI_ICON = {activity: '\u2630', cameras: '\u25A3', status: '\u24D8', community: '\u25A6', layers: '\u25A4', changes: '\u25D1', unplaced: '\u25C7'};
-  var feed = {data: null, failed: false};
-  var relay = {ok: false, probed: false, available: {}};
+  var feed = {data: null, failed: !LOCAL_VIEWER};
+  var relay = {ok: false, probed: !LOCAL_VIEWER, available: {}};
   var ui = {};
   var built = false;
 
@@ -233,11 +232,13 @@
       '.cx-hub-tiles{flex:1;min-height:0;display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;padding:0 10px 8px}',
       '.cx-hub-strip.grid .cx-hub-tiles{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}',
       '.cx-hub-strip.grid{top:var(--hub-top,56px)}',
+      '@media(max-width:700px){#app.cx-hub .cx-hub-strip.grid{top:max(var(--hub-top,56px),60px)}.cx-hub-strip.grid .cx-hub-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}',
       '.cx-hub-tile{flex:none;width:168px;cursor:pointer;border:1px solid rgba(255,255,255,.12);border-radius:8px;overflow:hidden;background:#05070a;position:relative}',
       '.cx-hub-strip.grid .cx-hub-tile{width:auto}',
       '.cx-hub-tile .pic{position:relative;width:100%;aspect-ratio:16/9;background:#05070a}',
       '.cx-hub-tile canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;z-index:1}',
       '.cx-hub-tile .pic .cx-still{position:absolute;inset:0;display:block}.cx-hub-tile .pic .cx-still img{width:100%;height:100%;object-fit:cover;display:block}.cx-hub-tile .pic .cx-still-tag,.cx-hub-tile .pic .cx-still-empty{display:none}',
+      '.cx-hub-strip.cx-hosted-sample .cx-still-empty{height:100%;display:grid;place-items:center;padding:8px;color:#aab4c3;font:500 12px/1.3 "DM Sans",sans-serif;text-align:center}',
       '.cx-hub-tile .nm{display:flex;justify-content:space-between;gap:6px;padding:3px 7px;color:#e6e1d6;font:500 11.5px/1.3 "DM Sans",sans-serif;background:rgba(8,11,16,.85)}',
       '.cx-hub-tile .st{color:#8a93a2}',
       '.cx-hub-tile.on{border-color:#C9A96E;box-shadow:0 0 0 2px rgba(201,169,110,.7)}',
@@ -420,7 +421,7 @@
   function timedFetch(url, ms) {
     var ctrl; try { ctrl = new AbortController(); } catch (e) { ctrl = null; }
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, ms || 4000);
-    return lbFetch(url, {signal: ctrl ? ctrl.signal : undefined, cache: 'no-store', mode: 'cors', referrerPolicy: 'no-referrer'})
+    return fetch(url, {signal: ctrl ? ctrl.signal : undefined, cache: 'no-store', mode: 'cors', referrerPolicy: 'no-referrer'})
       .then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e; });
   }
   function loadFeed() {
@@ -467,6 +468,7 @@
     renderStripState();
   }
   function syncMux() {
+    if (!LOCAL_VIEWER) return;
     if (!S.ui.cameras) { if (mux.ctrl || mux.timer || mux.key) closeMux(); return; }
     var key = muxKey();
     if (!key) { if (mux.ctrl || mux.timer || mux.key) closeMux(); return; }
@@ -479,12 +481,12 @@
     });
   }
   function openMux(key, gen) {
-    if (!relay.ok || !key) return;
+    if (!LOCAL_VIEWER || !relay.ok || !key) return;
     if (gen == null) gen = mux.gen;
     try { mux.ctrl = new AbortController(); } catch (e) { mux.ctrl = null; }
     mux.state = 'connecting';
     renderStripState();
-    lbFetch(RELAY + '/mux?cams=' + encodeURIComponent(key) + '&c=' + Date.now().toString(36), {mode: 'cors', cache: 'no-store', referrerPolicy: 'no-referrer', signal: mux.ctrl ? mux.ctrl.signal : undefined})
+    fetch(RELAY + '/mux?cams=' + encodeURIComponent(key) + '&c=' + Date.now().toString(36), {mode: 'cors', cache: 'no-store', referrerPolicy: 'no-referrer', signal: mux.ctrl ? mux.ctrl.signal : undefined})
       .then(function (r) {
         if (gen !== mux.gen) { try { r.body.cancel(); } catch (e) { /* ignore */ } return; }
         if (!r.ok || !r.body) { muxFailed(key, gen); return; }
@@ -1134,10 +1136,12 @@
     if (S.ui.cameras && noCams() && !S.drawer) openDrawer({kind: 'nodevices', what: 'cameras'}, 'cameras');
     guardKnownHosts();
     settlePins();
-    loadFeed();
     loadDevMap();
-    probeRelay().then(function () { syncMux(); });
-    setInterval(loadFeed, 5 * 60000);
+    if (LOCAL_VIEWER) {
+      loadFeed();
+      probeRelay().then(function () { syncMux(); });
+      setInterval(loadFeed, 5 * 60000);
+    }
     return true;
   }
   function layoutStripVar() {
@@ -1537,7 +1541,7 @@
     }
     var t;
     if (!relay.probed) t = 'Checking the local relay…';
-    else if (!relay.ok) t = 'Live video · Sample · showing the recorded still';
+    else if (!relay.ok) t = 'Live video is not connected · showing the recorded still when available';
     else if (n in relay.available && !relay.available[n]) t = 'This camera is not available from the local relay · showing the recorded still';
     else t = 'Waiting for live video from the local relay · showing the recorded still';
     msg.textContent = t;
@@ -1766,6 +1770,7 @@
   function buildStrip() {
     var s = ui.strip;
     s.replaceChildren();
+    s.classList.toggle('cx-hosted-sample', !LOCAL_VIEWER);
     var bar = el('div', 'cx-hub-strip-bar');
     bar.appendChild(el('span', 't', 'Cameras · Sample'));
     ui.stripState = el('span', 's', '');
@@ -1784,8 +1789,8 @@
       var still = null;
       try { still = K.stillBox ? K.stillBox(f, {big: false, label: ''}) : null; } catch (e) { still = null; }
       if (still) pic.appendChild(still);
-      var c = document.createElement('canvas');
-      pic.appendChild(c);
+      var c = LOCAL_VIEWER ? document.createElement('canvas') : null;
+      if (c) pic.appendChild(c);
       t.appendChild(pic);
       var nm = el('div', 'nm');
       nm.appendChild(el('span', '', f.label));
@@ -1800,7 +1805,7 @@
       t.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } });
       ui.tiles.appendChild(t);
       tiles[f.key] = t;
-      if (typeof f.n === 'number') addSink(f.n, c);
+      if (c && typeof f.n === 'number') addSink(f.n, c);
     });
     renderStripState();
   }
@@ -1808,7 +1813,8 @@
     if (!ui.stripState) return;
     var cams = camerasOrdered().length;
     var t = cams + ' recorded ' + plural(cams, 'camera') + ' · live video is a Sample · ';
-    if (!relay.probed) t += 'checking the local relay';
+    if (!LOCAL_VIEWER) t += 'saved stills only, when available';
+    else if (!relay.probed) t += 'checking the local relay';
     else if (!relay.ok) t += 'local relay not connected';
     else if (mux.state === 'live') t += 'live through the local relay (one connection)';
     else t += 'connecting to the local relay…';
@@ -1817,7 +1823,8 @@
       var st = tile.querySelector('.st');
       var c = tile.querySelector('canvas');
       if (!st) return;
-      if (c && c.getAttribute('data-live') === '1' && relay.ok) st.textContent = 'Live';
+      if (!LOCAL_VIEWER) st.textContent = 'Not live';
+      else if (c && c.getAttribute('data-live') === '1' && relay.ok) st.textContent = 'Live';
       else st.textContent = !relay.probed ? '' : (relay.ok ? 'Waiting' : 'Relay off');
     });
   }

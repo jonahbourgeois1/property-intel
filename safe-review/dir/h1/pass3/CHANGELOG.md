@@ -1,5 +1,11 @@
 # H1 Lane 3 viewer changes
 
+## 2026-12-09 — Keep the hosted Monitor Samples clear
+
+- **What and why:** The hosted Community panel explains where to find public updates. The camera strip shows saved stills or an explicit placeholder, never a live connection. On phones the expanded strip leaves room for Menu above its Sample label.
+- **Files and rebuild:** Three Monitor/Devices scripts from the Lane 3 design freeze and their cache tags. No packaged data, answers, or unlock code changed.
+- **Checks:** Verified both Samples in desktop and phone Chromium, including the phone label, with zero console errors, failed requests, or loopback requests.
+
 ## 2026-12-09 — Keep the passphrase form out of page transitions
 
 - **What and why:** The encrypted shell shows “Opening SAFE…” instead of painting the passphrase form while the browser restores an existing session. If the session cannot be restored, the normal form appears.
