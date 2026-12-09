@@ -73,6 +73,8 @@
       '.cx-ms-tabs .tg:hover,.cx-ms-panelbtn:hover{background:#1a1f27}',
       '.cx-ms-tabs .tg:focus-visible,.cx-ms-panelbtn:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}',
       '.cx-ms-tabs .tg.on{background:rgba(59,130,246,.22);border-color:rgba(59,130,246,.6);color:#bfdbfe}',
+      '#app.cx-respsplit .cx-ms-tabs .tg.on{background:rgba(201,169,110,.85);border-color:#C9A96E;color:#14110b}',
+      '@media (min-width:901px){body:has(#app.cx-respsplit) .cx-fab,body:has(#app.cx-respsplit) .cx-chat{right:calc(var(--cx-map-gap,0px) + 16px)!important}}',
       '.cx-ms-tabs .tg.cx-ms-map.on{background:rgba(201,169,110,.22);border-color:rgba(201,169,110,.6);color:#f1e3c4}',
       '#app.cx-devices .cx-devtabs{top:58px!important}',
       '#app.cx-monmap nav.cx-panel-subs{display:none!important}',
@@ -115,7 +117,7 @@
       '.cx-ms-mapnote{position:absolute;z-index:17;left:12px;bottom:52px;max-width:46%;padding:6px 10px;border:1px solid rgba(255,255,255,.14);border-radius:8px;background:rgba(18,22,27,.9);color:#c6cdd7;font:500 12px/1.4 "DM Sans",sans-serif;pointer-events:none}',
       '#app.cx-monmap svg .ft.cx-pin-dev{filter:drop-shadow(0 0 8px rgba(201,169,110,.95))}',
       '#app.cx-monmap svg .ft.cx-pin-dev circle,#app.cx-monmap svg .ft.cx-pin-dev polygon,#app.cx-monmap svg .ft.cx-pin-dev path{stroke:#f7edd4;stroke-width:3}',
-      '@media (max-width:900px){#app.cx-monmap #cx-intel{top:auto!important;left:0!important;right:0!important;bottom:0!important;width:100%!important;max-width:none!important;height:62dvh!important}#app.cx-monmap.cx-floatover #cx-intel{top:auto!important;left:0!important;right:0!important;width:100%!important;height:62dvh!important}#app.cx-respsplit main.grid{flex-direction:column}#app.cx-respsplit #cx-intel{width:100%!important;height:55%!important}}'
+      '@media (max-width:900px){#app.cx-monmap #cx-intel{top:auto!important;left:0!important;right:0!important;bottom:0!important;width:100%!important;max-width:none!important;height:62dvh!important}#app.cx-monmap.cx-floatover #cx-intel{top:auto!important;left:0!important;right:0!important;width:100%!important;height:62dvh!important}#app.cx-respsplit main.grid{flex-direction:column}#app.cx-respsplit #cx-intel,#app.cx-respsplit #cx-intel.hidden,#app.cx-respsplit #cx-intel.mobile-open{width:100%!important;height:55%!important;border-left:0!important;border-top:1px solid rgba(255,255,255,.1)!important}#app.cx-respsplit #stage{flex:1 1 auto!important;min-height:0!important}}'
     ].join('\n');
     document.head.appendChild(s);
   }
@@ -681,12 +683,24 @@
     });
     st.appendChild(respBar);
   }
+  function placeRespondQa() {
+    var st = stage();
+    if (!st) return;
+    var gap = document.documentElement.clientWidth - st.getBoundingClientRect().right;
+    document.documentElement.style.setProperty('--cx-map-gap', Math.max(0, Math.round(gap)) + 'px');
+  }
   function respondSetup(panel) {
     var a = app();
     css();
     a.classList.add('cx-mapstage', 'cx-respsplit');
     if (K.api && K.api.setMode && !hydrantShown) { try { K.api.setMode('2d'); } catch (e) { /* default */ } }
     buildRespTabs();
+    placeRespondQa();
+    if (!a.__qaPlace) {
+      a.__qaPlace = true;
+      global.addEventListener('resize', placeRespondQa);
+      if (global.ResizeObserver) new ResizeObserver(placeRespondQa).observe(stage());
+    }
     Array.prototype.forEach.call(panel.querySelectorAll('nav.cx-panel-subs'), function (n) { n.remove(); });
     if (respondCurrent() === 'plan') {
       // replace the card list with the side list + detail (same storage key for statuses)

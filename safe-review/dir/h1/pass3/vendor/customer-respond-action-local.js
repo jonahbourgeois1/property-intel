@@ -43,7 +43,7 @@
     photo.setAttribute('data-photo-mock', '1');
     var lab = document.createElement('p');
     lab.className = 'meta';
-    lab.textContent = 'Photos (mockup, stays in this browser only)';
+    lab.textContent = 'Photos (Sample, stays in this browser only)';
     photo.appendChild(lab);
     var thumbs = document.createElement('div');
     thumbs.className = 'cx-rs-thumbs';
@@ -52,7 +52,7 @@
     file.type = 'file';
     file.accept = 'image/*';
     file.multiple = true;
-    file.setAttribute('aria-label', 'Add photos for ' + id + ' (mockup, not uploaded)');
+    file.setAttribute('aria-label', 'Add photos for ' + id + ' (Sample, not uploaded)');
     photo.appendChild(thumbs);
     photo.appendChild(file);
     box.appendChild(photo);
@@ -65,7 +65,7 @@
         t.className = 'cx-rs-thumb';
         var img = document.createElement('img');
         img.className = 'cx-qphoto-preview';
-        img.alt = 'Attached photo ' + (i + 1) + ' for ' + id + ' (mockup, not uploaded)';
+        img.alt = 'Attached photo ' + (i + 1) + ' for ' + id + ' (Sample, not uploaded)';
         img.src = rec.dataUrl;
         var rm = document.createElement('button');
         rm.className = 'cx-btn';

@@ -1,4 +1,4 @@
-/* Local-viewer only: a high-res aerial imagery layer (survey Jul 2, 2026) as a second base layer on the
+/* Local-viewer only: a high-res Nearmap aerial (survey Jul 2, 2026) as a second base layer on the
    2D image, toggled against the existing overview image. The layer sits inside the 2D canvas, under
    the pin/region overlay, and is placed by image fractions read from the encrypted map file, so no
    placement or bounds are in this code. Imagery is fetched encrypted from media/ortho/ (.bin, the page key) and
@@ -72,6 +72,7 @@
       '.cx-ortho img{position:absolute;display:block;pointer-events:none;-webkit-user-drag:none}',
       '.cx-ortho .cx-ortho-ov{left:0;top:0;width:100%!important;height:100%!important}',
       '.cx-aerial{position:absolute;right:170px;bottom:14px;z-index:8;display:flex;align-items:center;gap:4px;padding:4px 6px;border:1px solid rgba(255,255,255,.12);border-radius:8px;background:rgba(15,15,14,.85);font:500 12px/1 "DM Sans",var(--sans,sans-serif);color:var(--ink,#ece8df)}',
+      '@media (min-width:901px){.cx-aerial{right:222px}}',
       '.cx-aerial .k{padding:0 4px;color:var(--ink2,#c6cdd7)}',
       '.cx-aerial button{all:unset;box-sizing:border-box;cursor:pointer;padding:5px 9px;border:1px solid var(--line,#3a3833);border-radius:999px;color:var(--ink2,#c6cdd7);opacity:.7}',
       '.cx-aerial button.on{background:var(--gold,#C9A96E);border-color:var(--gold,#C9A96E);color:#0f0f0e;opacity:1}',
@@ -239,7 +240,7 @@
       box.appendChild(b);
     });
     var lbl = el('span', 'lbl');
-    lbl.textContent = state.cfg.label || 'High-res aerial · Jul 2, 2026';
+    lbl.textContent = state.cfg.label || 'High-res aerial';
     box.appendChild(lbl);
     state.stage.appendChild(box);
     state.box = box;

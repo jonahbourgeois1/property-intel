@@ -10,8 +10,9 @@
    Every item comes from the event log packed in the report, the loopback events feed (127.0.0.1:8767), the
    device roster or the loopback relay. Nothing is made up. Community items show a rough distance band only.
    Jonah 9:32 Dec 7: the default view is the 2D aerial, the shared top bar and the zoom controls only.
-   Status, Activity, the camera strip, Q&A, Changes and the unplaced
-   tray stay hidden until turned on from a compact button rail. Open state is kept for the session.
+   Status, Activity, the camera strip, Changes and the unplaced
+   tray stay hidden until turned on from a compact button rail. Q&A stays in the
+   bottom right of the map, the same corner button as Assess. Open state is kept for the session.
    Jonah 9:43 Dec 7: Run patrol, auto-cycling and Patrol details were removed.
    Jonah 9:44 Dec 7: Community bands (map rings and the rail button) are removed. A Community rail button
    opens the full Community dashboard as a floating panel.
@@ -39,7 +40,6 @@
   var FEED = 'http://127.0.0.1:8767';
   var LB_LOCAL = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(String(global.location && global.location.hostname || ''));
   function lbFetch(u, o) { return LB_LOCAL ? fetch(u, o) : Promise.reject(new Error('local viewer only')); }
-
   var SVGNS = 'http://www.w3.org/2000/svg';
   var INCIDENT_TYPES = /verification|signal|alarm|intrusion|panic|fire|sensor/i;
   var BAND_LABEL = {lt05: 'Under 0.5 mi', '05to3': '0.5–3 mi', '3to15': '3–15 mi', gt15: 'Over 15 mi', none: 'Area-wide (no point location)'};
@@ -49,26 +49,25 @@
     chip: {property: true, neighborhood: true, changes: true},
     sev: 'all',
     only24: false,
-    layers: {changes: false},
     base: {},
     drawer: null,
+    statusOpen: {health: false, incidents: false, nb24: false},
     tray: false,
     trayView: 'all',
     stripOpen: false,
-    ui: {activity: false, cameras: false, status: false, community: false, layers: false, changes: false, unplaced: false, qa: false}
+    ui: {activity: false, cameras: false, status: false, community: false, layers: false, changes: false, unplaced: false}
   };
-  var UI_KEYS = ['activity', 'cameras', 'status', 'community', 'layers', 'changes', 'unplaced', 'qa'];
+  var UI_KEYS = ['activity', 'cameras', 'status', 'community', 'layers', 'changes', 'unplaced'];
   var UI_LABEL = {
     activity: ['Activity', 'Activity feed'],
-    cameras: ['Cameras', 'Camera strip'],
+    cameras: ['Cameras', 'Camera strip (Sample: live video needs the relay on this PC)'],
     status: ['Status', 'Status counts'],
-    community: ['Community', 'Community dashboard'],
+    community: ['Community', 'Community dashboard (Sample: needs the events feed on this PC)'],
     layers: ['Layers', 'Property layers from the aerial imagery'],
     changes: ['Changes', 'Changes overlay'],
-    unplaced: ['Devices', 'Devices list'],
-    qa: ['Q&A', 'Q&A (Not connected, mockup)']
+    unplaced: ['Devices', 'Devices list']
   };
-  var UI_ICON = {activity: '\u2630', cameras: '\u25A3', status: '\u24D8', community: '\u25A6', layers: '\u25A4', changes: '\u25D1', unplaced: '\u25C7', qa: '?'};
+  var UI_ICON = {activity: '\u2630', cameras: '\u25A3', status: '\u24D8', community: '\u25A6', layers: '\u25A4', changes: '\u25D1', unplaced: '\u25C7'};
   var feed = {data: null, failed: false};
   var relay = {ok: false, probed: false, available: {}};
   var ui = {};
@@ -81,6 +80,8 @@
   function hash() { return decodeURIComponent((global.location.hash || '').slice(1)).toLowerCase(); }
   function view() { return (K.api && K.api.view && K.api.view()) || {}; }
   function events() { var v = view(); return Array.isArray(v.events) ? v.events : []; }
+  // Recorded "Live Video" events are labelled "Video event" (Jonah 2:02 PM Dec 8). Display only; the stored type is unchanged.
+  function evTypeLabel(t) { return /^live video$/i.test(String(t || '').trim()) ? 'Video event' : t; }
   function stamp(ts) {
     var d = new Date(ts);
     return isNaN(d.getTime()) ? String(ts || '') : d.toLocaleString('en-US', {month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago'}) + ' CT';
@@ -110,7 +111,7 @@
       '#app.cx-hub .cx-hub-community{display:none!important}',
       '#app.cx-hub.cx-hub-on-community .cx-hub-community{display:flex!important}',
       '#app.cx-hub.cx-hub-on-cameras .cx-hub-strip{display:flex!important}',
-      'body.cx-hub-page:not(.cx-hub-qa) .cx-fab,body.cx-hub-page:not(.cx-hub-qa) .cx-chat{display:none!important}',
+      '@media (min-width:901px){body.cx-hub-page .cx-fab,body.cx-hub-page .cx-chat{right:16px!important;bottom:calc(var(--hub-strip,12px) + 16px)!important}}',
       '.cx-hub-rail{position:absolute;z-index:25;top:var(--hub-top,12px);right:56px;display:flex;flex-direction:column;gap:4px;width:220px;max-height:calc(100% - var(--hub-strip,12px) - 24px);overflow:auto;overscroll-behavior:contain;padding:6px;box-sizing:border-box;background:rgba(10,14,20,.74);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);border:1px solid rgba(255,255,255,.14);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45)}',
       '#app.cx-hub.cx-hub-dopen .cx-hub-rail{right:calc(min(380px,32%) + 70px)}',
       '.cx-hub-rail-btn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:28px;padding:4px 8px;border:1px solid transparent;border-radius:7px;color:#c6cdd7;font:500 11.5px/1.2 "DM Sans",sans-serif;white-space:nowrap}',
@@ -129,7 +130,6 @@
       '#app.cx-hub:not(.cx-hub-on-activity):not(.cx-hub-on-changes) .cx-hub-tray,#app.cx-hub:not(.cx-hub-on-activity):not(.cx-hub-on-changes) .cx-hub-note{left:12px}',
       '#app.cx-hub:not(.cx-hub-on-cameras){--hub-strip:12px}',
       '#app.cx-hub .legend{display:none!important}',
-      'body:has(#app.cx-hub) .cx-fab{bottom:calc(var(--hub-strip,150px) + 22px)!important}',
       '.cx-hub-status{position:absolute;z-index:22;top:10px;left:12px;right:290px;display:flex;flex-wrap:nowrap;overflow-x:auto;align-items:center;gap:6px}',
       
       '.cx-hub-stat{all:unset;box-sizing:border-box;flex:none;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:6px 12px;' + glass + ';color:#f0f2f5;font:500 12.5px/1.25 "DM Sans",sans-serif}',
@@ -165,12 +165,16 @@
       '.cx-hub-item .m{display:flex;flex-wrap:wrap;gap:4px 8px;color:#8a93a2;font:500 11px/1.3 "DM Sans",sans-serif;margin-bottom:2px}',
       '.cx-hub-item .tag{color:var(--c,#c6cdd7);font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-size:10px}',
       '.cx-hub-empty{padding:10px;color:#c6cdd7;font:500 12.5px/1.4 "DM Sans",sans-serif}',
-      '.cx-hub-layers{position:absolute;z-index:21;top:var(--hub-top,56px);left:calc(min(340px,30%) + 24px);display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - min(340px,30%) - 100px)}',
+      '.cx-hub-layers{position:absolute;z-index:21;top:var(--hub-top,56px);left:12px;right:300px;display:flex;flex-wrap:wrap;gap:6px}',
       '#app.cx-hub.cx-hub-feedmin .cx-hub-layers{left:12px}',
       '.cx-hub-layer{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 10px;' + glass + ';border-radius:999px;color:#c6cdd7;font:500 12px/1.2 "DM Sans",sans-serif}',
       '.cx-hub-layer.on{background:rgba(201,169,110,.22);border-color:rgba(201,169,110,.75);color:#f1e3c4}',
       '.cx-hub-layer.base i{width:9px;height:9px;border-radius:2px;background:var(--c,#C9A96E);display:inline-block}',
-      '.cx-hub-basenote{flex-basis:100%;max-width:520px;margin:0;padding:6px 10px;border-radius:10px;background:rgba(20,17,11,.78);color:#e9dcc0;font:500 11.5px/1.35 "DM Sans",sans-serif}',
+      /* Natural ground and hard surface were thin strokes on the aerial. A tint plus a solid edge keeps them readable. Fuel bands stay the original dashed orange rings. */
+      '#app.cx-hub svg.overlay .L.ground polygon{fill:rgba(94,200,230,.42)!important;stroke:#b8f3ff!important;stroke-width:2.5!important;stroke-dasharray:none!important;opacity:1!important;vector-effect:non-scaling-stroke}',
+      '#app.cx-hub svg.overlay .L.surf polygon{fill:rgba(214,224,236,.55)!important;stroke:#f4f7fb!important;stroke-width:2.75!important;opacity:1!important;vector-effect:non-scaling-stroke}',
+      '#app.cx-hub svg.overlay .L.fuel polygon{fill:none!important;stroke:#D9824A!important;stroke-width:3.2!important;stroke-dasharray:8 5!important;opacity:.85!important}',
+      '.cx-hub-basenote{flex-basis:100%;max-width:min(520px,100%);margin:0;padding:6px 10px;border-radius:10px;background:rgba(20,17,11,.78);color:#e9dcc0;font:500 11.5px/1.35 "DM Sans",sans-serif}',
       '.cx-hub-layer .badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#C9A96E;color:#14110b;font:700 11px/1 "DM Sans",sans-serif}',
       '.cx-hub-above{font:600 10px/1 "DM Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:2px 5px;border:1px solid rgba(201,169,110,.6);border-radius:4px;color:#f1e3c4}',
       '.cx-hub-note{position:absolute;z-index:19;left:calc(min(340px,30%) + 24px);bottom:calc(var(--hub-strip,150px) + 14px);max-width:42%;padding:6px 10px;' + glass + ';border-radius:8px;color:#e6e1d6;font:500 12px/1.4 "DM Sans",sans-serif;pointer-events:none}',
@@ -179,7 +183,19 @@
       '#app.cx-hub.cx-hub-dopen .cx-aerial{right:calc(min(380px,32%) + 26px)!important}',
       '#app.cx-hub.cx-hub-dopen .cx-hub-status{right:calc(min(380px,32%) + 300px)}',
       '.cx-hub-drawer{position:absolute;z-index:23;top:var(--hub-top,56px);right:12px;bottom:calc(var(--hub-strip,150px) + 12px);width:min(380px,32%);display:flex;flex-direction:column;overflow:hidden;' + glass + '}',
+      /* An event opened from Activity sits against that panel, not on the far edge of the map. */
+      '@media (min-width:901px){#app.cx-hub.cx-hub-on-activity .cx-hub-drawer{left:calc(min(340px,30%) + 24px);right:auto}#app.cx-hub.cx-hub-on-activity.cx-hub-dopen .cx-hub-rail{right:56px}#app.cx-hub.cx-hub-on-activity.cx-hub-dopen .cx-hub-note{left:calc(min(340px,30%) + min(380px,32%) + 36px)}}',
       '.cx-hub-drawer[hidden]{display:none}',
+      /* Status: Devices, Incidents and Community each open on their own, packed from the far left in that order. Width matches the details drawer so the lists are not crushed; three at once narrow just enough to stay clear of the menu. */
+      '#app.cx-hub{--st-w:min(380px,32%)}',
+      '#app.cx-hub.cx-st-health.cx-st-incidents.cx-st-nb24{--st-w:min(380px,calc((100% - 324px) / 3))}',
+      '.cx-hub-status-pane{position:absolute;z-index:21;top:var(--hub-top,56px);left:12px;bottom:calc(var(--hub-strip,12px) + 12px);width:var(--st-w);display:flex;flex-direction:column;overflow:hidden;' + glass + '}',
+      '.cx-hub-status-pane[hidden]{display:none!important}',
+      '#app.cx-st-health .cx-hub-status-pane[data-kind="incidents"]{left:calc(12px + var(--st-w) + 12px)}',
+      '#app.cx-st-health .cx-hub-status-pane[data-kind="nb24"],#app.cx-st-incidents .cx-hub-status-pane[data-kind="nb24"]{left:calc(12px + var(--st-w) + 12px)}',
+      '#app.cx-st-health.cx-st-incidents .cx-hub-status-pane[data-kind="nb24"]{left:calc(12px + (var(--st-w) + 12px) * 2)}',
+      '.cx-hub-status-pane .cx-hub-dl{grid-template-columns:minmax(0,max-content) minmax(108px,1fr)}',
+      '.cx-hub-status-pane .cx-hub-dl dt{white-space:normal}',
       '.cx-hub-drawer.dash{width:min(640px,50%);top:var(--hub-top,56px)}',
       '.cx-hub-community{position:absolute;z-index:22;top:var(--hub-top,12px);left:12px;right:290px;bottom:calc(var(--hub-strip,12px) + 12px);max-width:960px;display:flex;flex-direction:column;overflow:hidden;' + glass + '}',
       '#app.cx-hub.cx-hub-on-activity .cx-hub-community{left:calc(min(340px,30%) + 24px)}',
@@ -266,7 +282,7 @@
       '.cx-hub-urow .nm{flex:1;min-width:0}',
       '.cx-hub-urow .tg{flex:none;font:500 10.5px/1.2 "DM Sans",sans-serif;color:#8a93a2;text-align:right}',
       '.cx-hub-urow .tg.off{color:#fbbf24}',
-      '@media (max-width:900px){.cx-hub-feed{width:calc(100% - 24px);bottom:auto;max-height:40%}.cx-hub-drawer{width:calc(100% - 24px)}.cx-hub-layers{left:12px}}'
+      '@media (max-width:900px){.cx-hub-feed{width:calc(100% - 24px);bottom:auto;max-height:40%}.cx-hub-drawer{width:calc(100% - 24px)}.cx-hub-layers{left:12px;right:12px}.cx-hub-status-pane{left:8px!important;right:8px!important;width:auto!important;top:auto!important;bottom:8px!important;height:46%!important}}'
     ].join('\n');
     document.head.appendChild(s);
   }
@@ -370,16 +386,16 @@
     events().forEach(function (e, i) {
       var sev = severityOfEvent(e);
       out.push({id: 'p' + i, chip: 'property', sev: sev, ts: e.ts, t: Date.parse(e.ts) || 0,
-        tag: (sev === 'incident' ? 'Incident · ' : '') + (e.type || 'Event'),
+        tag: (sev === 'incident' ? 'Incident · ' : '') + (evTypeLabel(e.type) || 'Event'),
         title: e.name || 'Device or zone not named', ev: e});
     });
     if (feed.data && Array.isArray(feed.data.items)) {
       feed.data.items.forEach(function (it, i) {
         out.push({id: 'n' + (it.id || i), chip: 'neighborhood', sev: 'info', ts: it.date, t: Date.parse(it.date) || 0,
-          tag: 'Neighborhood · ' + (CAT_LABEL[it.category] || it.category || ''), title: it.title || '', nb: it});
+          tag: 'Neighborhood · Sample · ' + (CAT_LABEL[it.category] || it.category || ''), title: it.title || '', nb: it});
       });
     }
-    out.push({id: 'c0', chip: 'changes', sev: 'info', ts: null, t: 0, tag: 'Changes · mockup', title: 'No comparison yet', change: true});
+    out.push({id: 'c0', chip: 'changes', sev: 'info', ts: null, t: 0, tag: 'Changes · Sample', title: 'No comparison yet', change: true});
     out.sort(function (a, b) { return b.t - a.t; });
     return out;
   }
@@ -411,7 +427,7 @@
     return timedFetch(FEED + '/dashboard', 6000).then(function (r) { return r.ok ? r.json() : Promise.reject(); })
       .then(function (j) { feed.data = j; feed.failed = false; })
       .catch(function () { feed.failed = true; })
-      .then(function () { renderStatus(); renderFilters(); renderFeed(); drawLayers(); });
+      .then(function () { renderStatus(); renderFilters(); renderFeed(); drawLayers(); if (S.statusOpen.nb24) fillStatusPane('nb24'); });
   }
   function probeRelay() {
     return timedFetch(RELAY + '/health', 3000).then(function (r) { return r.ok ? r.json() : Promise.reject(); })
@@ -422,7 +438,7 @@
         relay.available = avail;
       })
       .catch(function () { relay.ok = false; relay.probed = true; relay.available = {}; })
-      .then(function () { renderStatus(); renderStripState(); renderDrawerLive(); });
+      .then(function () { renderStatus(); renderStripState(); renderDrawerLive(); if (S.statusOpen.health) fillStatusPane('health'); });
   }
 
   // One /mux connection carries every camera shown in the strip and the drawer.
@@ -612,6 +628,24 @@
     if (!g) return;
     Array.prototype.slice.call(g.childNodes).forEach(function (n) { if (n.__hub) n.remove(); });
     drawStackBadges();
+  }
+  // The map is fitted while Monitor still has the side panel, then the hub hides that panel and the
+  // stage grows. The pin overlay stretches to the new box until something refits it. Fit as soon as
+  // the hub layout is in place, and again whenever the map box changes size.
+  function settlePins() {
+    var box = document.getElementById('view2d');
+    function nudge() { global.dispatchEvent(new Event('resize')); }
+    if (box && !box.__hubFit && global.ResizeObserver) {
+      box.__hubFit = true;
+      var pending = false;
+      new ResizeObserver(function () {
+        if (pending) return;
+        pending = true;
+        global.requestAnimationFrame(function () { pending = false; nudge(); });
+      }).observe(box);
+    }
+    nudge();
+    if (global.requestAnimationFrame) global.requestAnimationFrame(nudge);
   }
 
   // ------------------------------------------------------------------ stacked pins (Jonah Dec 8 10:26, option 1)
@@ -867,6 +901,8 @@
       if (S.drawer && !(opts.keepDrawer || (key === 'changes' && S.drawer.kind === 'change'))) closeDrawer({keepUi: true});
     } else {
       S.ui[key] = false;
+      // Closing Activity also closes the event it had open.
+      if (key === 'activity' && S.drawer) closeDrawer({keepUi: true});
       if (key === 'changes' && S.drawer && S.drawer.kind === 'change') closeDrawer({keepUi: true});
       if (S.drawer && S.drawer.kind === 'nodevices') closeDrawer({keepUi: true});
     }
@@ -881,10 +917,8 @@
     var a = app();
     if (!a) return;
     document.body.classList.add('cx-hub-page');
-    document.body.classList.toggle('cx-hub-qa', !!S.ui.qa);
     UI_KEYS.forEach(function (k) { a.classList.toggle('cx-hub-on-' + k, !!S.ui[k]); });
     a.classList.toggle('cx-hub-on-cameras', !!S.ui.cameras && !noCams());
-    S.layers.changes = !!S.ui.changes;
     S.tray = !!S.ui.unplaced;
     if (ui.tray) {
       ui.tray.hidden = !S.ui.unplaced;
@@ -908,6 +942,7 @@
     drawLayers();
     applyMenuChrome();
     layoutStripVar();
+    layoutStatusPanes();
     guardKnownHosts();
   }
   function camerasExpanded() {
@@ -979,6 +1014,7 @@
     ['feed', 'community', 'drawer', 'tray', 'strip', 'rail', 'status'].forEach(function (k) {
       if (ui[k]) guardScrollHost(ui[k]);
     });
+    if (ui.statusPanes) Object.keys(ui.statusPanes).forEach(function (k) { guardScrollHost(ui.statusPanes[k]); });
     var chat = document.querySelector('.cx-chat');
     if (chat) guardScrollHost(chat);
   }
@@ -1041,11 +1077,32 @@
     ui.drawerBody = el('div', 'cx-hub-drawer-body');
     ui.drawer.appendChild(ui.drawerBody);
     st.appendChild(ui.drawer);
+    ui.statusPanes = {};
+    [['health', 'Devices'], ['incidents', 'Incidents'], ['nb24', 'Community']].forEach(function (row) {
+      var kind = row[0];
+      var pane = el('aside', 'cx-hub-status-pane');
+      pane.hidden = true;
+      pane.setAttribute('data-kind', kind);
+      pane.setAttribute('aria-label', row[1]);
+      var hd = el('div', 'cx-hub-head');
+      var title = el('h2', '', row[1]);
+      hd.appendChild(title);
+      var c = el('button', 'cx-hub-btn', 'Close'); c.type = 'button';
+      c.addEventListener('click', function () { toggleStatusPane(kind); });
+      hd.appendChild(c);
+      pane.appendChild(hd);
+      var body = el('div', 'cx-hub-drawer-body');
+      pane.appendChild(body);
+      pane.__title = title;
+      pane.__body = body;
+      st.appendChild(pane);
+      ui.statusPanes[kind] = pane;
+    });
     ui.community = el('aside', 'cx-hub-community');
     ui.community.hidden = true;
     ui.community.setAttribute('aria-label', 'Community dashboard');
     var ch = el('div', 'cx-hub-head');
-    ch.appendChild(el('h2', '', 'Community'));
+    ch.appendChild(el('h2', '', 'Community · Sample'));
     var cc = el('button', 'cx-hub-btn', 'Close'); cc.type = 'button';
     cc.addEventListener('click', function () { setUi('community', false); });
     ch.appendChild(cc);
@@ -1076,6 +1133,7 @@
     applyChrome({silentNotes: !!hash()});
     if (S.ui.cameras && noCams() && !S.drawer) openDrawer({kind: 'nodevices', what: 'cameras'}, 'cameras');
     guardKnownHosts();
+    settlePins();
     loadFeed();
     loadDevMap();
     probeRelay().then(function () { syncMux(); });
@@ -1108,9 +1166,39 @@
     if (onClick) b.addEventListener('click', onClick); else { b.classList.add('plain'); b.tabIndex = -1; }
     return b;
   }
-  function toggleStatusDrawer(kind) {
-    if (S.drawer && S.drawer.kind === kind) { closeDrawer(); return; }
-    openDrawer({kind: kind}, 'status');
+  function paneTitle(titleEl, text) {
+    if (titleEl) titleEl.textContent = text;
+    else if (ui.drawerTitle) ui.drawerTitle.textContent = text;
+  }
+  function layoutStatusPanes() {
+    var a = app(), st = stage();
+    if (!a || !st || !ui.statusPanes) return;
+    if (!S.ui.status) {
+      S.statusOpen.health = false;
+      S.statusOpen.incidents = false;
+      S.statusOpen.nb24 = false;
+    }
+    var n = 0;
+    ['health', 'incidents', 'nb24'].forEach(function (k) {
+      var on = !!S.statusOpen[k];
+      a.classList.toggle('cx-st-' + k, on);
+      if (on) n++;
+      ui.statusPanes[k].hidden = !on;
+    });
+    a.classList.toggle('cx-st-any', n > 0);
+  }
+  function fillStatusPane(kind) {
+    var pane = ui.statusPanes && ui.statusPanes[kind];
+    if (!pane) return;
+    pane.__body.replaceChildren();
+    if (kind === 'health') renderHealthDrawer(pane.__body, pane.__title);
+    else renderListDrawer(pane.__body, kind, pane.__title);
+  }
+  function toggleStatusPane(kind) {
+    S.statusOpen[kind] = !S.statusOpen[kind];
+    if (S.statusOpen[kind]) fillStatusPane(kind);
+    layoutStatusPanes();
+    renderStatus();
   }
   function listRow(it) {
     var b = el('button', 'cx-hub-item');
@@ -1157,7 +1245,7 @@
       if (opts.pick) r.type = 'button';
       r.appendChild(el('span', '', evDate(e.ts)));
       r.appendChild(el('span', '', evTime(e.ts)));
-      r.appendChild(el('span', '', e.type || 'Event'));
+      r.appendChild(el('span', '', evTypeLabel(e.type) || 'Event'));
       var l = el('span', 'loc', opts.hideLocationName ? '' : loc.name);
       if (!loc.onMap) l.appendChild(el('em', '', (opts.hideLocationName ? '' : ' · ') + 'not on the map'));
       r.appendChild(l);
@@ -1172,10 +1260,10 @@
     var hits = highlight(matchForEvent(e));
     note(hits.length ? loc.name + ' is highlighted on the map (approximate position).' : (loc.name + ' is not on the map.'));
   }
-  function renderListDrawer(body, kind) {
+  function renderListDrawer(body, kind, titleEl) {
     var rows;
     if (kind === 'incidents') {
-      ui.drawerTitle.textContent = 'Incidents';
+      paneTitle(titleEl, 'Incidents');
       var evs = events().filter(function (e) { return INCIDENT_TYPES.test(e.type || ''); });
       body.appendChild(el('div', 'cx-hub-kicker', 'Status · event log'));
       body.appendChild(el('h3', '', evs.length + ' ' + plural(evs.length, 'incident') + ' in the event log'));
@@ -1184,12 +1272,12 @@
       body.appendChild(evTable(evs, {pick: pickEventRow}));
       return;
     } else {
-      ui.drawerTitle.textContent = 'Community · last 24 h';
+      paneTitle(titleEl, 'Community · Sample');
       var now = Date.now();
       body.appendChild(el('div', 'cx-hub-kicker', 'Status · local events feed'));
       if (!feed.data || !Array.isArray(feed.data.items)) {
-        body.appendChild(el('h3', '', feed.failed ? (LB_LOCAL ? 'Community feed not reachable' : 'Live feed available in the local viewer') : 'Loading the community feed…'));
-        body.appendChild(el('p', 'cx-hub-empty', feed.failed ? 'Live feed available in the local viewer. No community items are listed here.' : 'Reading the local events feed.'));
+        body.appendChild(el('h3', '', feed.failed ? 'Community feed · Sample' : 'Loading the community feed…'));
+        body.appendChild(el('p', 'cx-hub-empty', feed.failed ? 'The community feed is a Sample and is not connected here.' : 'Reading the local events feed.'));
         return;
       }
       rows = activityItems().filter(function (it) { return it.chip === 'neighborhood' && it.t && it.t <= now && now - it.t <= 86400000; });
@@ -1202,15 +1290,15 @@
     if (!ui.status) return;
     ui.status.replaceChildren();
     var drawn = placedDevices().length, up = unplaced().length;
-    var relayTxt = !relay.probed ? 'relay: checking' : (relay.ok ? 'relay connected' : (LB_LOCAL ? 'relay not connected' : 'live feed in the local viewer'));
-    var dev = statBtn(drawn, 'devices on map · ' + up + ' unplaced · ' + relayTxt, function () { toggleStatusDrawer('health'); }, S.drawer && S.drawer.kind === 'health' ? 'on' : '');
+    var relayTxt = !relay.probed ? 'relay: checking' : (relay.ok ? 'relay connected' : 'relay not connected');
+    var dev = statBtn(drawn, 'devices on map · ' + up + ' unplaced · ' + relayTxt, function () { toggleStatusPane('health'); }, S.statusOpen.health ? 'on' : '');
     dev.title = 'Cameras and alarm devices placed on the map, devices not on the map, and whether the local relay answers.';
     ui.status.appendChild(dev);
     var inc = events().filter(function (e) { return INCIDENT_TYPES.test(e.type || ''); }).length;
     // Jonah Dec 8 07:29: each Status count opens its list in the details drawer and closes it on a second click.
-    ui.status.appendChild(statBtn(inc, plural(inc, 'incident') + ' in the event log', function () { toggleStatusDrawer('incidents'); }, S.drawer && S.drawer.kind === 'incidents' ? 'on' : ''));
+    ui.status.appendChild(statBtn(inc, plural(inc, 'incident') + ' in the event log', function () { toggleStatusPane('incidents'); }, S.statusOpen.incidents ? 'on' : ''));
     var n24 = nbLast24();
-    ui.status.appendChild(statBtn(n24 == null ? '–' : n24, n24 == null && feed.failed ? (LB_LOCAL ? 'community · last 24 h · feed not reachable' : 'community · live feed available in the local viewer') : 'community · last 24 h', function () { toggleStatusDrawer('nb24'); }, S.drawer && S.drawer.kind === 'nb24' ? 'on' : ''));
+    ui.status.appendChild(statBtn(n24 == null ? '–' : n24, n24 == null && feed.failed ? 'community · Sample · last 24 h · feed not reachable' : 'community · Sample · last 24 h', function () { toggleStatusPane('nb24'); }, S.statusOpen.nb24 ? 'on' : ''));
     var upd = [];
     if (feed.data && feed.data.generated_at) upd.push('community ' + shortStamp(feed.data.generated_at));
     var b = view().built_at;
@@ -1221,29 +1309,10 @@
   }
 
   // ------------------------------------------------------------------ layer toggles
-  function layerBtn(id, label, extra) {
-    var b = el('button', 'cx-hub-layer' + (S.layers[id] ? ' on' : ''));
-    b.type = 'button';
-    b.setAttribute('data-hub-layer', id);
-    b.setAttribute('aria-pressed', String(!!S.layers[id]));
-    b.appendChild(document.createTextNode(label));
-    if (extra) b.appendChild(extra);
-    b.addEventListener('click', function () { toggleLayer(id); });
-    return b;
-  }
   function renderLayers() {
     if (!ui.layers) return;
     ui.layers.replaceChildren();
-    ui.layers.appendChild(layerBtn('changes', 'Changes'));
     var up = unplaced().length;
-    var ub = el('button', 'cx-hub-layer' + (S.tray ? ' on' : ''));
-    ub.type = 'button';
-    ub.setAttribute('data-hub-layer', 'unplaced');
-    ub.appendChild(document.createTextNode('Devices'));
-    ub.appendChild(el('span', 'badge', String(up)));
-    ub.title = 'Unplaced devices: ' + up + ' with no place on the image';
-    ub.addEventListener('click', function () { toggleTray(); });
-    ui.layers.appendChild(ub);
     BASE_LAYERS.forEach(function (L) {
       var bb = el('button', 'cx-hub-layer base' + (S.base[L[0]] ? ' on' : ''));
       bb.type = 'button';
@@ -1263,8 +1332,8 @@
   // Layers drawn from the aerial imagery of this property, within about 50 ft of the buildings.
   var BASE_LAYERS = [
     ['bld', 'Buildings and roof', '#e8d9b0', 'Building and roof outlines from the aerial imagery.'],
-    ['surf', 'Hard surface', '#b8b0a0', 'Paved and other hard surfaces within about 50 ft of the buildings.'],
-    ['ground', 'Natural ground', '#c9a96e', 'Bare or planted natural ground within about 50 ft of the buildings.'],
+    ['surf', 'Hard surface', '#d6e0ec', 'Paved and other hard surfaces within about 50 ft of the buildings.'],
+    ['ground', 'Natural ground', '#5ec8e6', 'Bare or planted natural ground within about 50 ft of the buildings.'],
     ['canopy', 'Tree canopy', '#6B9A6B', 'Tree canopy within about 50 ft of the buildings.'],
     ['fuel', 'Fuel bands', '#D9824A', 'Rings around the house at 5, 30 and about 50 ft, with the tree canopy in each. Aerial data covers about 50 ft from the buildings.']
   ];
@@ -1276,12 +1345,6 @@
     renderLayers();
   }
   var CHANGES_NOTE = 'Changes: No comparison yet. Change detection needs a second aerial image, and none is on record.';
-  function toggleLayer(id) {
-    if (id === 'changes') { toggleUi(id); return; }
-    S.layers[id] = !S.layers[id];
-    renderLayers();
-    drawLayers();
-  }
 
   // ------------------------------------------------------------------ activity feed
   function chip(id, label, count) {
@@ -1301,7 +1364,7 @@
     var cnt = {property: 0, neighborhood: 0, changes: 0};
     all.forEach(function (it) { cnt[it.chip]++; });
     ui.filters.appendChild(chip('property', 'Property', cnt.property));
-    ui.filters.appendChild(chip('neighborhood', 'Neighborhood', feed.data ? cnt.neighborhood : null));
+    ui.filters.appendChild(chip('neighborhood', 'Neighborhood · Sample', feed.data ? cnt.neighborhood : null));
     ui.filters.appendChild(chip('changes', 'Changes', cnt.changes));
     var ex = el('button', 'cx-hub-chip expand', 'Dashboard ⤢');
     ex.type = 'button';
@@ -1333,7 +1396,7 @@
     body.replaceChildren();
     var rows = filteredItems();
     if (S.chip.neighborhood && !feed.data) {
-      body.appendChild(el('p', 'cx-hub-empty', feed.failed ? 'Neighborhood: Live feed available in the local viewer.' : 'Neighborhood: loading the local events feed…'));
+      body.appendChild(el('p', 'cx-hub-empty', feed.failed ? 'Neighborhood · Sample: the community feed is not connected here.' : 'Neighborhood: loading the local events feed…'));
     }
     var shown = rows.filter(function (it) { return !(it.chip === 'neighborhood' && !feed.data); });
     if (!shown.length && !(S.chip.neighborhood && !feed.data)) { body.appendChild(el('p', 'cx-hub-empty', 'No items in this filter.')); return; }
@@ -1380,6 +1443,8 @@
   }
 
   function openItem(it) {
+    // A second click on the open event closes its panel.
+    if (S.drawer && S.drawer.itemId === it.id) { closeDrawer(); return; }
     if (it.chip === 'property') {
       if (it.sev === 'incident') openDrawer({kind: 'incident', ev: it.ev, itemId: it.id}, 'activity');
       else openDrawer({kind: 'event', ev: it.ev, itemId: it.id}, 'activity');
@@ -1468,11 +1533,11 @@
     var canvas = box.querySelector('canvas');
     var msg = box.querySelector('.msg'), badge = box.querySelector('.badge');
     if (canvas && canvas.getAttribute('data-live') === '1' && relay.ok) {
-      msg.hidden = true; badge.textContent = 'Live (local relay)'; return;
+      msg.hidden = true; badge.textContent = 'Live · Sample (local relay)'; return;
     }
     var t;
     if (!relay.probed) t = 'Checking the local relay…';
-    else if (!relay.ok) t = 'Live feed available in the local viewer · showing the recorded still';
+    else if (!relay.ok) t = 'Live video · Sample · showing the recorded still';
     else if (n in relay.available && !relay.available[n]) t = 'This camera is not available from the local relay · showing the recorded still';
     else t = 'Waiting for live video from the local relay · showing the recorded still';
     msg.textContent = t;
@@ -1491,7 +1556,7 @@
     rows.slice(0, max || 12).forEach(function (e) {
       var r = el('div', '');
       r.appendChild(el('span', 't', shortStamp(e.ts)));
-      r.appendChild(el('span', '', e.type || ''));
+      r.appendChild(el('span', '', evTypeLabel(e.type) || ''));
       h.appendChild(r);
     });
     return h;
@@ -1512,7 +1577,7 @@
     var rows = [];
     rows.push(['Place on the map', placed ? (f.status === 'estimated' || !f.status ? 'On the map · approximate' : 'On the map') : (f.kind === 'bridge' ? 'No recorded location' : 'Not on the map')]);
     if (!placed && f.reason) rows.push(['Why', f.reason]);
-    if (cam) rows.push(['Live video', !relay.probed ? 'Checking the local relay' : relay.ok ? 'Local relay connected' : (LB_LOCAL ? 'Local relay not connected' : 'Live feed available in the local viewer')]);
+    if (cam) rows.push(['Live video · Sample', !relay.probed ? 'Checking the local relay' : relay.ok ? 'Local relay connected' : 'Local relay not connected']);
     body.appendChild(dl(rows));
     if (Array.isArray(f.facts) && f.facts.length) {
       var ul = el('ul', '');
@@ -1535,8 +1600,8 @@
     ui.drawerTitle.textContent = 'Event';
     var loc = evLocation(ev);
     body.appendChild(el('div', 'cx-hub-kicker', 'Event log'));
-    body.appendChild(el('h3', '', ev.type || 'Event'));
-    body.appendChild(dl([['Date', evDate(ev.ts)], ['Time', evTime(ev.ts) + ' CT'], ['Event', ev.type || 'Event'],
+    body.appendChild(el('h3', '', evTypeLabel(ev.type) || 'Event'));
+    body.appendChild(dl([['Date', evDate(ev.ts)], ['Time', evTime(ev.ts) + ' CT'], ['Event', evTypeLabel(ev.type) || 'Event'],
       ['Location', loc.name + (loc.onMap ? '' : ' · not on the map')]]));
     if (loc.key && featureByKey(loc.key)) {
       var f = featureByKey(loc.key);
@@ -1547,7 +1612,7 @@
   }
   function renderIncidentDrawer(body, ev) { renderEventDrawer(body, ev); ui.drawerTitle.textContent = 'Incident'; }
   function renderCommunityDrawer(body, it) {
-    ui.drawerTitle.textContent = 'Neighborhood';
+    ui.drawerTitle.textContent = 'Neighborhood · Sample';
     body.appendChild(el('div', 'cx-hub-kicker', 'Community · ' + (CAT_LABEL[it.category] || it.category || '') + (it.source ? ' · ' + it.source : '')));
     body.appendChild(el('h3', '', it.title || ''));
     var band = it.band && it.band !== 'none' ? it.band : 'none';
@@ -1566,9 +1631,9 @@
   function renderChangeDrawer(body) {
     if (body === ui.drawerBody) ui.drawerTitle.textContent = 'Changes';
     body.replaceChildren();
-    body.appendChild(el('div', 'cx-hub-kicker', 'Changes · mockup'));
+    body.appendChild(el('div', 'cx-hub-kicker', 'Changes · Sample'));
     body.appendChild(el('h3', '', 'No comparison yet'));
-    body.appendChild(el('p', 'cx-hub-banner', 'Mockup · not connected. Change detection compares a newer aerial image with this one. No newer image exists, so nothing is listed.'));
+    body.appendChild(el('p', 'cx-hub-banner', 'Sample · not connected. Change detection compares a newer aerial image with this one. No newer image exists, so nothing is listed.'));
     var v = view(), sd = v.imagery && v.imagery.survey_date;
     body.appendChild(dl([['Last aerial image', sd && K.longDate ? K.longDate(sd) : (sd || 'Not recorded')], ['Next update', 'Not scheduled']]));
     var ul = el('ul', '');
@@ -1585,8 +1650,8 @@
     var existing = document.querySelector('.cx-ld');
     if (existing && existing.parentNode !== ui.communityBody) ui.communityBody.appendChild(existing);
   }
-  function renderHealthDrawer(body) {
-    ui.drawerTitle.textContent = 'Devices';
+  function renderHealthDrawer(body, titleEl) {
+    paneTitle(titleEl, 'Devices');
     var rc = rosterCounts();
     if (!rc.total) { body.appendChild(noDevicesBlock('devices')); return; }
     var placed = placedDevices(), camsOn = placed.filter(isCamera).length;
@@ -1596,7 +1661,7 @@
       ['Cameras on the map', String(camsOn)],
       ['Alarm devices and zones on the map', String(placed.length - camsOn)],
       ['Not on the map', String(rc.up)],
-      ['Live relay', !relay.probed ? 'Checking' : relay.ok ? 'Connected' : 'Not connected']
+      ['Live relay · Sample', !relay.probed ? 'Checking' : relay.ok ? 'Connected' : 'Not connected']
     ]));
     body.appendChild(el('p', 'cx-hub-small', 'Pin positions are approximate. This panel shows counts and whether the local relay answers; it does not report device condition.'));
     var b = el('button', 'cx-hub-btn', 'Open the Devices list'); b.type = 'button';
@@ -1702,7 +1767,7 @@
     var s = ui.strip;
     s.replaceChildren();
     var bar = el('div', 'cx-hub-strip-bar');
-    bar.appendChild(el('span', 't', 'Cameras'));
+    bar.appendChild(el('span', 't', 'Cameras · Sample'));
     ui.stripState = el('span', 's', '');
     bar.appendChild(ui.stripState);
     ui.expandBtn = el('button', 'cx-hub-btn', 'Expand'); ui.expandBtn.type = 'button';
@@ -1742,9 +1807,9 @@
   function renderStripState() {
     if (!ui.stripState) return;
     var cams = camerasOrdered().length;
-    var t = cams + ' recorded ' + plural(cams, 'camera') + ' · ';
+    var t = cams + ' recorded ' + plural(cams, 'camera') + ' · live video is a Sample · ';
     if (!relay.probed) t += 'checking the local relay';
-    else if (!relay.ok) t += (LB_LOCAL ? 'local relay not connected' : 'live feed available in the local viewer');
+    else if (!relay.ok) t += 'local relay not connected';
     else if (mux.state === 'live') t += 'live through the local relay (one connection)';
     else t += 'connecting to the local relay…';
     ui.stripState.textContent = t;
@@ -1753,7 +1818,7 @@
       var c = tile.querySelector('canvas');
       if (!st) return;
       if (c && c.getAttribute('data-live') === '1' && relay.ok) st.textContent = 'Live';
-      else st.textContent = !relay.probed ? '' : (relay.ok ? 'Waiting' : (LB_LOCAL ? 'Relay off' : 'Local viewer only'));
+      else st.textContent = !relay.probed ? '' : (relay.ok ? 'Waiting' : 'Relay off');
     });
   }
   function expandStrip(on) {
@@ -1793,6 +1858,19 @@
     };
     ext.__hub = true;
   }
+  // A tap on the map, not a drag and not a pin, closes the open event and leaves Activity up.
+  function hookMapClick() {
+    var ext = global.SAFE_PASS3_EXT;
+    if (!ext || ext.__hubClick) return;
+    var orig = ext.canvasClick;
+    ext.canvasClick = function (pt) {
+      var taken = orig ? orig.apply(this, arguments) : false;
+      if (taken || (pt && pt.dragged)) return !!taken;
+      if (S.ui.activity && S.drawer) closeDrawer({keepUi: true});
+      return false;
+    };
+    ext.__hubClick = true;
+  }
 
   // ------------------------------------------------------------------ old anchors
   function applyHash() {
@@ -1830,11 +1908,14 @@
 
   // ------------------------------------------------------------------ boot
   hookFeature();
+  hookMapClick();
   var tries = 0;
   (function wait() {
     hookFeature();
+    hookMapClick();
     if (K.api && stage() && app() && overlaySvg() && camerasOrdered().length >= 0 && document.querySelector('header.top')) { build(); return; }
     if (tries++ < 400) setTimeout(wait, 150);
   })();
   global.addEventListener('hashchange', function () { if (built) applyHash(); });
+  global.addEventListener('resize', function () { if (built && S.ui.status) layoutStatusPanes(); });
 })(window);

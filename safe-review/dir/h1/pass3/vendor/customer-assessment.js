@@ -225,13 +225,13 @@
 
     var photo = el('div', 'cx-qphoto');
     photo.setAttribute('data-photo-mock', '1');
-    photo.appendChild(el('p', 'meta', 'Photo (mockup, stays in this browser only)'));
+    photo.appendChild(el('p', 'meta', 'Photo (Sample, stays in this browser only)'));
     var file = el('input', 'cx-qphoto-file');
     file.type = 'file';
     file.accept = 'image/*';
-    file.setAttribute('aria-label', 'Add a photo (mockup, not uploaded)');
+    file.setAttribute('aria-label', 'Add a photo (Sample, not uploaded)');
     var preview = el('img', 'cx-qphoto-preview');
-    preview.alt = 'Preview of the selected photo (mockup, not uploaded)';
+    preview.alt = 'Preview of the selected photo (Sample, not uploaded)';
     preview.hidden = true;
     var remove = el('button', 'cx-btn', 'Remove photo');
     remove.type = 'button';
@@ -304,7 +304,7 @@
     K.start(panel, 'SAFE Assessment');
     panel.appendChild(subTabs());
     panel.appendChild(el('h2', '', 'Questions'));
-    panel.appendChild(el('p', 'meta', 'Questions in this report. Answers stay in this browser only.'));
+    panel.appendChild(el('p', 'meta', 'Questions in this report. Answering is a Sample: answers stay in this browser only.'));
     var open = K.openAsks().length;
     panel.appendChild(el('p', 'cx-open', open ? open + ' ' + K.plural(open, 'question') + ' open · ' + qs.length + ' ' + K.plural(qs.length, 'question') + ' in this report.' : (qs.length ? 'All questions in this report have answers.' : 'This report has no questions.')));
     LETTERS.forEach(function (k) {
@@ -413,6 +413,63 @@
     return true;
   }
 
+  // ------------------------------------------------------------ map controls
+  // The switch that hides or shows the panel sits with the other map controls at the top right of the
+  // map, as one more square button in the same style. That holds from 701 px up, whether the panel is
+  // at the side (over 900 px) or a bottom sheet (701 to 900 px). On a phone (700 px and below) the
+  // sheet keeps its own pill at the bottom, which is easier to reach with a thumb.
+  // The Q&A button, and the Q&A window it opens, sit at the bottom right of the map instead of over
+  // the side panel.
+  function mapChromeCss() {
+    if (document.getElementById('cx-assess-map-css')) return;
+    var s = document.createElement('style');
+    s.id = 'cx-assess-map-css';
+    s.textContent = [
+      '@media (min-width:701px){#app.cx-assess #cx-toggle,#app.cx-assess #cx-intel .cx-intel-tools{display:none!important}}',
+      '@media (min-width:901px){html.cx-qa-on-map .cx-fab,html.cx-qa-on-map .cx-chat{right:calc(var(--cx-map-gap,0px) + 16px)}}',
+      '@media (max-width:700px){#app.cx-assess .zoom button.cx-intel-btn{display:none!important}}',
+      /* the map view keeps only Full screen from this column; the panel switch stays too */
+      '#app.cx-assess .stage.mode-map .zoom button.cx-intel-btn{display:block}'
+    ].join('\n');
+    document.head.appendChild(s);
+  }
+  // At 900 px and below the panel is a bottom sheet, open when it carries mobile-open. Wider, it is a
+  // side panel, open unless it carries hidden. Same test the kit uses.
+  function intelOpen() {
+    var box = document.getElementById('cx-intel');
+    if (!box) return false;
+    if (global.matchMedia('(max-width: 900px)').matches) return box.classList.contains('mobile-open');
+    return !box.classList.contains('hidden');
+  }
+  function mapChrome() {
+    var stage = document.getElementById('stage'), box = document.getElementById('cx-intel');
+    var zoom = stage && stage.querySelector('.zoom');
+    if (!stage || !box || !zoom || !K.setIntel || zoom.querySelector('.cx-intel-btn')) return;
+    mapChromeCss();
+    var b = K.api.el('button', 'z-both cx-intel-btn', '\u2630');
+    b.type = 'button';
+    b.setAttribute('aria-controls', 'cx-intel');
+    b.addEventListener('click', function () { K.setIntel(!intelOpen()); });
+    zoom.insertBefore(b, zoom.firstChild);
+    function sync() {
+      var open = intelOpen(), label = open ? 'Hide intel' : 'View intel';
+      b.setAttribute('aria-expanded', String(open));
+      b.setAttribute('aria-label', label);
+      b.title = label;
+    }
+    // How far the map's right edge is from the window's right edge: the width of the side panel, or 0.
+    function place() {
+      var gap = document.documentElement.clientWidth - stage.getBoundingClientRect().right;
+      document.documentElement.style.setProperty('--cx-map-gap', Math.max(0, Math.round(gap)) + 'px');
+    }
+    document.documentElement.classList.add('cx-qa-on-map');
+    if (global.MutationObserver) new MutationObserver(sync).observe(box, {attributes: true, attributeFilter: ['class']});
+    if (global.ResizeObserver) new ResizeObserver(place).observe(stage);
+    global.addEventListener('resize', place);
+    sync();
+    place();
+  }
+
   K.page({
     id: 'assessment',
     title: 'SAFE Assessment',
@@ -424,6 +481,7 @@
         open + ' ' + K.plural(open, 'question') + ' · observations from aerial imagery and the alarm system, not an inspection';
     },
     ready: function () {
+      mapChrome();
       // A pin picked a second time, Escape, or Back returns to the assessment list.
       var holder = K.api.badge(pins()[0] && pins()[0].id);
       if (holder && holder.parentNode) {

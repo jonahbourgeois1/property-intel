@@ -515,12 +515,12 @@
     var open = A ? openAsks().length : 0;
     chat.count.textContent = open ? String(open) : '';
     chat.count.hidden = !open;
-    chat.fab.setAttribute('aria-label', 'Open Q&A (Not connected, mockup)' + (open ? '. ' + open + ' ' + plural(open, 'question') + ' waiting' : ''));
+    chat.fab.setAttribute('aria-label', 'Open Q&A (Sample, not connected)' + (open ? '. ' + open + ' ' + plural(open, 'question') + ' waiting' : ''));
     if (!chat.open) return;
     var b = chat.body;
     b.replaceChildren();
-    b.appendChild(el('p', 'cx-qa-banner cx-chat-note', 'Not connected, mockup'));
-    b.appendChild(el('p', 'meta', 'This is a mockup of a Q&A chat with the SAFE assistant. Nothing is sent over the network, and no Botpress script, key or URL is loaded.'));
+    b.appendChild(el('p', 'cx-qa-banner cx-chat-note', 'Sample · not connected'));
+    b.appendChild(el('p', 'meta', 'This is a Sample of a Q&A chat with the SAFE assistant. Nothing is sent over the network, and no Botpress script, key or URL is loaded.'));
     if (chat.topic) {
       var t = el('div', 'cx-msg cx-bot');
       t.appendChild(el('span', 'cx-chat-lbl', 'It will open on'));
@@ -551,16 +551,19 @@
   function buildChat() {
     chat.count = el('span', 'cx-count'); chat.count.hidden = true;
     chat.fab = el('button', 'cx-fab'); chat.fab.type = 'button';
-    chat.fab.appendChild(el('span', '', 'Q&A'));
+    var fabLabel = el('span', 'cx-fab-label');
+    fabLabel.appendChild(el('span', 'cx-fab-t', 'Q&A'));
+    fabLabel.appendChild(el('span', 'cx-fab-s', 'Sample'));
+    chat.fab.appendChild(fabLabel);
     chat.fab.appendChild(chat.count);
     chat.fab.addEventListener('click', function () { chat.topic = null; openChat(); });
     var head = el('div', 'cx-chat-head'), title = el('div');
     title.appendChild(el('b', '', 'SAFE assistant'));
-    title.appendChild(el('small', '', 'Not connected, mockup'));
+    title.appendChild(el('small', '', 'Sample · not connected'));
     head.appendChild(title); head.appendChild(btn('Close', closeChat, 'quiet'));
     chat.body = el('div', 'cx-log');
     var form = el('form', 'cx-form cx-qa-form'), input = el('input', 'cx-input');
-    input.type = 'text'; input.placeholder = 'Message (mockup, not sent)'; input.setAttribute('aria-label', 'Message (Not connected, mockup)');
+    input.type = 'text'; input.placeholder = 'Message (Sample, not sent)'; input.setAttribute('aria-label', 'Message (Sample, not connected)');
     var send = el('button', 'cx-btn cx-primary', 'Send (mock)'); send.type = 'submit';
     form.appendChild(input); form.appendChild(send);
     form.addEventListener('submit', function (ev) {
@@ -569,19 +572,19 @@
       var text = (input.value || '').trim();
       if (!text || !chat.body) return;
       var you = el('div', 'cx-msg cx-you');
-      you.appendChild(el('span', 'cx-chat-lbl', 'You · mockup, not sent'));
+      you.appendChild(el('span', 'cx-chat-lbl', 'You · Sample, not sent'));
       you.appendChild(el('p', '', text));
       chat.body.appendChild(you);
       var bot = el('div', 'cx-msg cx-bot');
-      bot.appendChild(el('span', 'cx-chat-lbl', 'SAFE assistant · not connected, mockup'));
-      bot.appendChild(el('p', '', 'This mockup is not connected, so nothing was sent and no answer was returned.'));
+      bot.appendChild(el('span', 'cx-chat-lbl', 'SAFE assistant · Sample, not connected'));
+      bot.appendChild(el('p', '', 'This Sample is not connected, so nothing was sent and no answer was returned.'));
       chat.body.appendChild(bot);
       input.value = '';
       if (chat.body.scrollTop != null) chat.body.scrollTop = chat.body.scrollHeight;
     });
     chat.panel = el('section', 'cx-chat'); chat.panel.hidden = true; chat.panel.tabIndex = -1;
     chat.panel.setAttribute('data-qa-mock', '1');
-    chat.panel.setAttribute('role', 'dialog'); chat.panel.setAttribute('aria-label', 'Q&A (Not connected, mockup)');
+    chat.panel.setAttribute('role', 'dialog'); chat.panel.setAttribute('aria-label', 'Q&A (Sample, not connected)');
     chat.panel.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.stopPropagation(); closeChat(); chat.fab.focus(); } });
     chat.panel.appendChild(head); chat.panel.appendChild(chat.body); chat.panel.appendChild(form);
     chat.panel.appendChild(el('p', 'cx-chat-foot', 'This chat is not monitored for emergencies. In an emergency, call 911.'));
@@ -598,7 +601,25 @@
   // The header (title, subtitle, page tabs, View toggle) stays the Pass 3 header. The map fills the
   // rest of the screen, with the dark intel panel on the right (a bottom sheet on a phone) and Hide intel.
   var intel = {open: true, box: null, btn: null, tools: null, main: null};
+  var refitGen = 0;
   function isPhone() { return global.matchMedia('(max-width: 900px)').matches; }
+  // The side panel animates its width for 300ms. The pin layer is an SVG stretched to the map
+  // box, and the canvas only places pins on a window resize. One resize after the animation lets
+  // the pins slide sideways and then snap back. Refit on each frame so they stay on the image.
+  function refitMap() {
+    var gen = ++refitGen;
+    var now0 = global.performance && performance.now ? performance.now() : Date.now();
+    function frame(now) {
+      if (gen !== refitGen) return;
+      global.dispatchEvent(new Event('resize'));
+      if ((now || Date.now()) - now0 < 360 && global.requestAnimationFrame) global.requestAnimationFrame(frame);
+    }
+    if (global.requestAnimationFrame) global.requestAnimationFrame(frame);
+    setTimeout(function () {
+      if (gen !== refitGen) return;
+      global.dispatchEvent(new Event('resize'));
+    }, 380);
+  }
   function placeToggle(open) {
     if (!intel.btn) return;
     if (isPhone() || !open) {
@@ -620,8 +641,7 @@
     if (!phone) intel.btn.appendChild(el('i'));
     intel.btn.appendChild(document.createTextNode(phone ? (open ? '✕ Hide intel' : '☰ View intel') : (open ? 'Hide intel' : 'View intel')));
     placeToggle(open);
-    // the map is a different width now: let the canvas fit itself again once the panel has moved
-    setTimeout(function () { global.dispatchEvent(new Event('resize')); }, 350);
+    refitMap();
   }
   function revealIntel() { if (isPhone() && !intel.open) setIntel(true); }
   // Which sub-section this page shows: a page id, or the hash for pages with in-page sections.

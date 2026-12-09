@@ -6,7 +6,6 @@
   var SERVICE = 'http://127.0.0.1:8767';
   var LB_LOCAL = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(String(global.location && global.location.hostname || ''));
   function lbFetch(u, o) { return LB_LOCAL ? fetch(u, o) : Promise.reject(new Error('local viewer only')); }
-
   var CATS = [
     ['police', 'Police', '#60a5fa'],
     ['wildfire', 'Wildfire', '#f97316'],
@@ -386,9 +385,9 @@
   function render() {
     if (!box) return;
     box.replaceChildren();
-    box.appendChild(el('h2', '', 'Local events dashboard'));
+    box.appendChild(el('h2', '', 'Local events dashboard · Sample'));
     if (!data) {
-      box.appendChild(el('p', 'cx-ld-sub', failed ? 'Live feed available in the local viewer. Nothing is listed here.' : 'Loading the local events feed…'));
+      box.appendChild(el('p', 'cx-ld-sub', failed ? 'Sample · community feed is not connected on the hosted viewer.' : 'Loading the local events feed…'));
       box.appendChild(footer());
       return;
     }

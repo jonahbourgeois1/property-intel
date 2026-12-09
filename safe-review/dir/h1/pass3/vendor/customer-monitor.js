@@ -84,7 +84,7 @@
   function changes(panel) {
     var el = K.api.el, v = K.api.view(), d = v.imagery && v.imagery.survey_date;
     panel.appendChild(el('h2', 'cx-wn-title', 'Changes'));
-    panel.appendChild(el('p', 'cx-mock-banner', 'Mockup · not connected. Change detection compares a newer aerial image with this one. No newer image exists, so nothing is listed.'));
+    panel.appendChild(el('p', 'cx-mock-banner', 'Sample · not connected. Change detection compares a newer aerial image with this one. No newer image exists, so nothing is listed.'));
     var info = el('dl', 'cx-dl');
     info.appendChild(el('dt', '', 'Last aerial image'));
     info.appendChild(el('dd', '', d ? K.longDate(d) : 'Not recorded'));
@@ -107,7 +107,7 @@
   function patrol(panel) {
     var el = K.api.el, cams = K.cameras().length;
     panel.appendChild(el('h2', 'cx-wn-title', 'Patrol'));
-    panel.appendChild(el('p', 'cx-mock-banner cx-above', 'Above Level 1 · preview mockup. Virtual Patrol is not part of this report and is not connected.'));
+    panel.appendChild(el('p', 'cx-mock-banner cx-above', 'Sample · Coming soon. Virtual Patrol is not connected.'));
     panel.appendChild(el('p', 'meta', 'Virtual Patrol would check the cameras on a schedule and report what changed. The level it belongs to is not decided yet.'));
     panel.appendChild(card('patrol-cams', cams + ' ' + K.plural(cams, 'camera') + ' on record', 'These are the cameras a patrol could check. No patrol has run.', 'Devices'));
     var items = (K.store('property').get({items: []}).items || []).filter(function (x) { return x.type === 'watch-area' || x.type === 'watch-spot'; });
@@ -152,7 +152,7 @@
       tl.appendChild(li);
     });
     c.appendChild(tl);
-    c.appendChild(el('p', 'cx-wn-note', 'What to do now: event checklists are templates pending Vyanet approval.'));
+    c.appendChild(el('p', 'cx-wn-note', 'What to do now: event checklists are Sample templates, pending Vyanet approval.'));
     var noteKey = ev.ts + '|' + ev.type + '|' + (ev.name || '');
     var ta = el('textarea', 'cx-input');
     ta.rows = 2; ta.maxLength = 500; ta.placeholder = 'After-action note (this browser only)';
@@ -161,7 +161,7 @@
     ta.addEventListener('change', function () { var rr = incResp(); rr.notes = rr.notes || {}; rr.notes[noteKey] = ta.value; incSaveResp(rr); });
     c.appendChild(ta);
     var go = el('a', 'cx-btn', 'Add a property item'); go.href = K.href('customer-property.html');
-    c.appendChild(K.row(go, disabledBtn('Send · Not connected')));
+    c.appendChild(K.row(go, disabledBtn('Send · Sample, not connected')));
     return c;
   }
   function incidents(panel) {

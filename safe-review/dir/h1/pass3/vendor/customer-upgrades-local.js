@@ -1,5 +1,7 @@
 /* Local-viewer only: customer-facing SAFE Upgrades page (Jonah Dec 7 1:32).
-   Plain language. No source or vendor names in visible text. Nothing is fetched. */
+   Plain language. No source or vendor names in visible text. Nothing is fetched.
+   The whole page is outside base SAFE, so the page and each section carry a Sample tag.
+   Device and event cards are shown only when the report's roster or event log has them. */
 (function (global) {
   'use strict';
   var K = global.SAFE_CUSTOMER;
@@ -29,7 +31,9 @@
       '#app.cx-upgrades .cx-ug-active{border:1px solid #7dba8a;color:#d7f0dc;background:rgba(91,154,107,.18)}',
       '#app.cx-upgrades .cx-ug-soon{border:1px solid var(--gold);color:#f1e3c4;background:rgba(201,169,110,.12)}',
       '#app.cx-upgrades .cx-ug-ask{border:1px solid rgba(214,209,198,.45);color:var(--ink2);background:transparent}',
-      '#app.cx-upgrades .cx-ug-check{font-size:13px;line-height:1}'
+      '#app.cx-upgrades .cx-ug-check{font-size:13px;line-height:1}',
+      '#app.cx-upgrades .cx-ug-sample{display:inline-flex;align-items:center;min-height:24px;margin-left:12px;padding:2px 10px;border:1px dashed var(--gold);border-radius:999px;color:#f1e3c4;background:rgba(201,169,110,.12);font:600 12px/1.2 var(--sans);letter-spacing:.04em;text-transform:none;vertical-align:middle;white-space:nowrap}',
+      '#app.cx-upgrades .cx-ug-banner{margin:14px 0 0;max-width:640px;padding:10px 14px;border:1px dashed var(--gold);border-radius:10px;font:14px/1.5 var(--sans);color:var(--ink2)}'
     ].join('\n');
     document.head.appendChild(s);
   }
@@ -62,28 +66,38 @@
     return art;
   }
 
+  function sampleTag() { return el('span', 'cx-ug-sample', 'Sample'); }
+
   function section(root, title, items, three) {
-    root.appendChild(el('h2', 'cx-ug-h', title));
+    var h = el('h2', 'cx-ug-h', title);
+    h.appendChild(sampleTag());
+    root.appendChild(h);
     var grid = el('div', 'cx-ug-grid' + (three ? ' cx-ug-3' : ''));
     items.forEach(function (it) { grid.appendChild(card(it)); });
     root.appendChild(grid);
   }
 
   var INCLUDED = [
-    {title: 'Aerial imagery', text: 'About six views of your property, including an overview and angled shots.'},
+    {title: 'Aerial imagery', text: 'Aerial views of your property, including an overview and angled shots. A sharper aerial is shown only when this report includes that layer.'},
     {title: 'Property layers', text: 'Buildings and roofs, hard surfaces, natural ground and tree canopy within about 50 ft of the buildings, and fuel bands around the house.'},
     {title: '3D model', text: 'A 3D model of your property.'},
-    {title: 'Property records', text: 'County records such as parcel, zoning, year built, construction, roof, values and fire district, plus soils, landslide and the Deschutes Wildfire Hazard Area.'},
-    {title: 'Community updates', text: 'Nearby police calls and news, wildfire incidents, weather alerts, city road closures, highway incidents, and a link to emergency alerts.'},
-    {title: 'Your SAFE report', text: 'Takeaways and follow-up questions, including the question about water for firefighting.'}
+    {title: 'Property records', text: 'County records such as parcel, zoning, year built, construction, roof, values and fire district, plus soils, landslide and wildfire hazard area records.'},
+    {title: 'Community updates', text: 'Sample. Nearby police calls and news, wildfire incidents, weather alerts, city road closures, highway incidents, and a link to emergency alerts.'},
+    {title: 'Your SAFE report', text: 'Takeaways and follow-up questions from your report.'}
   ];
 
-  var ACTIVE = [
-    {title: 'Cameras and live feed', text: '12 cameras, with the live feed.', badge: 'Active on your property', badgeCls: 'cx-ug-active', check: true},
-    {title: 'Alarm devices and zones', text: 'Your alarm devices and zones, on the map and in the device list.', badge: 'Active on your property', badgeCls: 'cx-ug-active', check: true},
-    {title: 'Event history', text: 'A history of events for your property.', badge: 'Active on your property', badgeCls: 'cx-ug-active', check: true},
-    {title: 'High-res aerial', text: 'A sharper aerial view of your property.', badge: 'Active on your property', badgeCls: 'cx-ug-active', check: true}
-  ];
+  var ACTIVE_BADGE = {badge: 'Active on your property', badgeCls: 'cx-ug-active', check: true};
+  function active(title, text) { return {title: title, text: text, badge: ACTIVE_BADGE.badge, badgeCls: ACTIVE_BADGE.badgeCls, check: ACTIVE_BADGE.check}; }
+  // Cameras, alarm devices and event history are listed only when this report has them.
+  function activeCards() {
+    var cams = 0, alarm = 0, events = 0, out = [];
+    try { cams = K.cameras().length; alarm = K.alarmDevices().length; } catch (e) { cams = 0; alarm = 0; }
+    try { var v = K.view(); events = Array.isArray(v.events) ? v.events.length : 0; } catch (e2) { events = 0; }
+    if (cams) out.push(active('Cameras', cams + ' ' + K.plural(cams, 'camera') + ' on record. Live video is a Sample.'));
+    if (alarm) out.push(active('Alarm devices and zones', 'Your alarm devices and zones, on the map and in the device list.'));
+    if (events) out.push(active('Event history', 'A history of events for your property.'));
+    return out;
+  }
 
   var UPGRADES = [
     {title: 'Virtual Patrol', text: 'A patrol of your property using your cameras.', badge: 'Coming soon', badgeCls: 'cx-ug-soon'},
@@ -104,11 +118,14 @@
     while (panel.firstChild) panel.removeChild(panel.firstChild);
 
     var root = el('div', 'cx-ug');
-    root.appendChild(el('h2', 'cx-ug-title', 'SAFE Upgrades'));
+    var title = el('h2', 'cx-ug-title', 'SAFE Upgrades');
+    title.appendChild(sampleTag());
+    root.appendChild(title);
     root.appendChild(el('p', 'cx-ug-lead', 'What is included, what is already on for your property, and what you can add.'));
+    root.appendChild(el('p', 'cx-ug-banner', 'Sample page. Cameras, alarm devices and event history are counted from this report. Everything else on this page is a sample and is not connected.'));
 
     section(root, 'Included with your SAFE Assessment', INCLUDED, true);
-    section(root, 'Turned on for your property', ACTIVE, false);
+    section(root, 'Turned on for your property', activeCards(), false);
     section(root, 'Available upgrades', UPGRADES, true);
 
     panel.appendChild(root);
@@ -137,7 +154,7 @@
     cls: 'cx-whatsnew cx-upgrades',
     layers: [],
     badges: false,
-    meta: function () { return 'Included, turned on, and available to add'; },
+    meta: function () { return 'Sample · included, turned on, and available to add'; },
     ready: ready,
     overview: overview
   });

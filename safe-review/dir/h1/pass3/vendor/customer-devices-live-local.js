@@ -16,7 +16,6 @@
   var RELAY = 'http://127.0.0.1:8766';
   var LB_LOCAL = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(String(global.location && global.location.hostname || ''));
   function lbFetch(u, o) { return LB_LOCAL ? fetch(u, o) : Promise.reject(new Error('local viewer only')); }
-
   var DEFAULT_MAX = 12;
   var RETRY_MS = [1200, 2500, 5000, 8000, 15000];
   var relay = {ok: false, probed: false, available: {}, probing: null, max: DEFAULT_MAX, limitHit: false};
@@ -303,7 +302,7 @@
         var still = tile ? tile.querySelector('.cx-still') : null;
         if (still) still.remove();   // a still must not sit on top of the live frame
         var b = badgeOf(tile);
-        if (b) { b.textContent = 'Live (local relay)'; b.classList.add('cx-nvr-live-badge'); }
+        if (b) { b.textContent = 'Live · Sample (local relay)'; b.classList.add('cx-nvr-live-badge'); }
         positionSlots();
       }
       if (s.pending) { var p = s.pending; s.pending = null; drawFrame(s, p); }

@@ -311,18 +311,18 @@
     if (it.status === 'draft' || it.status === 'info') {
       acts.appendChild(K.btn('Submit for review (mock)', function () {
         var d = db(), x = d.items.filter(function (z) { return z.id === it.id; })[0]; if (!x) return;
-        x.status = 'submitted'; x.updated = Date.now(); save(d, 'Submitted "' + x.label + '" (mockup: kept in this browser, not sent)');
+        x.status = 'submitted'; x.updated = Date.now(); save(d, 'Submitted "' + x.label + '" (Sample: kept in this browser, not sent)');
       }));
     }
     if (it.status !== 'draft') {
-      var rv = el('select', 'cx-input cx-mock-reviewer'); rv.setAttribute('aria-label', 'Mockup reviewer for ' + it.label);
-      [['', 'Mockup reviewer (demo only)'], ['review', 'Under review'], ['added', 'Added to profile'], ['info', 'Needs more info'], ['unused', 'Not used']].forEach(function (s) {
+      var rv = el('select', 'cx-input cx-mock-reviewer'); rv.setAttribute('aria-label', 'Sample reviewer for ' + it.label);
+      [['', 'Sample reviewer (demo only)'], ['review', 'Under review'], ['added', 'Added to profile'], ['info', 'Needs more info'], ['unused', 'Not used']].forEach(function (s) {
         var o = el('option', '', s[1]); o.value = s[0]; rv.appendChild(o);
       });
       rv.addEventListener('change', function () {
         if (!rv.value) return;
         var d = db(), x = d.items.filter(function (z) { return z.id === it.id; })[0]; if (!x) return;
-        x.status = rv.value; x.updated = Date.now(); save(d, 'Mockup reviewer set "' + x.label + '" to ' + STATUS[x.status]);
+        x.status = rv.value; x.updated = Date.now(); save(d, 'Sample reviewer set "' + x.label + '" to ' + STATUS[x.status]);
       });
       acts.appendChild(rv);
     }
@@ -383,7 +383,7 @@
     var el = K.api.el;
     K.start(panel, 'My Property');
     panel.appendChild(el('h2', '', 'My Property'));
-    panel.appendChild(el('p', 'cx-mock-banner', 'Mockup · everything here stays in this browser. Nothing is uploaded, sent or reviewed.'));
+    panel.appendChild(el('p', 'cx-mock-banner', 'Sample · everything here stays in this browser. Nothing is uploaded, sent or reviewed.'));
     var bar = K.tabs([['items', 'My items'], ['profile', 'Property profile'], ['log', 'Change log']], tab, function (next) {
       tab = next;
       try { history.replaceState(null, '', location.pathname + location.search + '#' + next); } catch (e) { /* optional */ }
@@ -406,14 +406,49 @@
     return true;
   }
 
+  function dockMapQa() {
+    var stage = document.getElementById('stage'), sheet = document.getElementById('cx-intel');
+    var toggle = document.getElementById('cx-toggle');
+    var button = document.querySelector('.cx-fab'), chat = document.querySelector('.cx-chat');
+    if (!stage || !button) return;
+    var phone = global.matchMedia('(max-width: 900px)');
+    function place() {
+      var viewport = document.documentElement, map = stage.getBoundingClientRect();
+      var bottom = phone.matches && sheet ? Math.min(map.bottom, sheet.getBoundingClientRect().top) : map.bottom;
+      var right = Math.max(0, viewport.clientWidth - map.right) + 16;
+      var inset = Math.max(0, viewport.clientHeight - bottom) + 16;
+      if (phone.matches && toggle) {
+        var control = toggle.getBoundingClientRect();
+        var buttonRight = viewport.clientWidth - right;
+        if (buttonRight - button.offsetWidth < control.right + 8 && buttonRight > control.left) {
+          inset = Math.max(inset, viewport.clientHeight - control.top + 8);
+        }
+      }
+      button.style.right = right + 'px';
+      button.style.bottom = inset + 'px';
+      if (chat) {
+        chat.style.right = phone.matches ? '' : right + 'px';
+        chat.style.bottom = phone.matches ? '' : inset + 'px';
+      }
+    }
+    // The kit dispatches resize during the panel transition, including the phone sheet.
+    global.addEventListener('resize', place);
+    if (global.ResizeObserver) {
+      var observer = new global.ResizeObserver(place);
+      observer.observe(stage);
+      observer.observe(button);
+    }
+    place();
+  }
+
   K.page({
     id: 'property',
     title: 'My Property',
     cls: 'cx-property',
     layers: ['parcel'],
     badges: false,
-    meta: function () { var n = db().items.length; return n + ' of ' + CAP + ' items · mockup · stored in this browser only'; },
-    ready: function () { drawItems(); },
+    meta: function () { var n = db().items.length; return n + ' of ' + CAP + ' items · Sample · stored in this browser only'; },
+    ready: function () { drawItems(); dockMapQa(); },
     overview: overview,
     feature: feature
   });

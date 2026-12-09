@@ -1,12 +1,16 @@
 /* Home: the owner-facing landing page (Level 1) and the default entry of the local viewer.
-   A short purpose blurb, the local walkthrough video (media/ in the local build only), and one card
-   for each area. The cards lead with the Assess -> Monitor -> Respond idea; My Property supports it.
-   Each description names only what is on the site, and mocked parts are labelled as mockups.
+   A short purpose blurb, the local SAFE brand film (media/ in the local build only), and one card
+   for each item in the top menu, in menu order: Assess, Monitor, Respond, My Property and SAFE Upgrades.
+   Each card lists that page's own tabs or panels by the names the page uses.
+   The page ends with a company credit.
+   Each description names only what is on the site, and mocked parts are tagged Sample.
    Nothing is made up. */
 (function (global) {
   'use strict';
   var K = global.SAFE_CUSTOMER;
-  var VIDEO = 'media/safe-walkthrough-video.bin', CAPTIONS = 'media/safe-walkthrough-captions.bin';
+  var VIDEO = 'media/safe-walkthrough-approved-video.bin';
+  var CAPTIONS = 'media/safe-walkthrough-approved-captions.bin';
+  var POSTER = 'media/safe-walkthrough-approved-poster.bin';
   var SS_KEY = 'safe-aes-v1:' + String((global.SAFE_REVIEW_CONFIG || {}).lot_key || '');
   function encBlob(rel, type) {
     var raw = null;
@@ -18,29 +22,68 @@
       .then(function (kb2) { var u = new Uint8Array(kb2[1]); return crypto.subtle.decrypt({name: 'AES-GCM', iv: u.subarray(0, 12)}, kb2[0], u.subarray(12)); })
       .then(function (p) { return URL.createObjectURL(new Blob([p], {type: type})); });
   }
+  // One card per item in the top menu, in menu order. Each list names that page's own tabs or panels.
   var CARDS = [
     {id: 'assess', step: '1 · Assess', title: 'Assess', href: 'customer-assessment.html',
       meaning: 'Understand your property\'s risks.',
-      items: ['Findings: a pin for each SAFE takeaway on the aerial image, with its highlight',
-        'Questions: up to 10 that change a takeaway or the emergency response, each with a photo you can attach (mockup, stays in this browser)']},
-    {id: 'monitor', step: '2 · Monitor', title: 'Monitor', href: 'customer-monitor.html#today',
+      items: ['Assessment: a pin for each SAFE takeaway on the aerial image, with its finding and follow-up',
+        'Questions: the questions in this report; answering and photos are a Sample and stay in this browser',
+        'Views: 2D, 3D and Map']},
+    {id: 'monitor', step: '2 · Monitor', title: 'Monitor', href: 'customer-monitor.html',
       meaning: 'Stay aware over time.',
-      items: ['Today: a short digest from this report and the alarm system\'s event log',
-        'Devices: the device map, camera feeds and the event log',
-        'Community: local events with their date and source',
-        'Changes (mockup) and Patrol (Above Level 1 · preview)',
-        'Incidents: built only from the event log']},
+      items: ['Opens on the aerial map. The button rail opens one panel at a time',
+        'Activity: the alarm system\'s event log and incidents',
+        'Cameras: the camera strip (live video is a Sample)',
+        'Status: devices, incidents, and community, each in its own panel',
+        'Community: local events (Sample)',
+        'Layers: buildings and roof, hard surface, natural ground, tree canopy, and fuel bands',
+        'Changes: property change log (Sample)',
+        'Devices: every device and zone, on the map or not',
+        'Q&A: the button at the bottom right of the map (Sample)']},
     {id: 'respond', step: '3 · Respond', title: 'Respond', href: 'customer-respond.html#plan',
       meaning: 'Be ready to act.',
       items: ['Action plan: the follow-ups from your takeaways, for you to mark',
-        'Response plan: contacts, checklist templates (pending Vyanet approval) and a responder sheet',
-        'Sharing and sending are not connected (mockup)']},
+        'Response plan: plan ahead for fire, medical emergencies, and intrusion. Contacts, event checklists, sharing and sending are Sample; the report supplies a draft responder sheet']},
     {id: 'property', step: 'Supporting', title: 'My Property', href: 'customer-property.html',
       meaning: 'Add what only you know about your property.',
-      items: ['Pins and areas from a fixed list, up to 25 items, each with a note and up to 3 photos',
-        'Status from Draft to Added to profile; share with responders is off by default',
-        'Stored in this browser only (mockup)']}
+      items: ['My items: pins and areas from a fixed list, up to 25 items, each with a note and up to 3 photos (Sample, stored in this browser only)',
+        'Property profile: facts from this report',
+        'Change log: what you changed here (Sample)']},
+    {id: 'upgrades', step: 'Sample', title: 'SAFE Upgrades', href: 'customer-upgrades.html',
+      meaning: 'See what is included and what you could add.',
+      items: ['Included with your SAFE Assessment',
+        'Turned on for your property',
+        'Available upgrades']}
   ];
+
+  // The page shell lays the cards out three across with My Property on its own row. With a fifth card,
+  // My Property and SAFE Upgrades share the second row.
+  function css() {
+    if (document.getElementById('cx-home-menu-css')) return;
+    var s = document.createElement('style');
+    s.id = 'cx-home-menu-css';
+    s.textContent = [
+      '.cx-home-card[data-home-card=upgrades]{border-top-style:dashed}',
+      '.cx-vy-foot{margin:30px 0 8px;padding:26px 0 0;border-top:1px solid var(--line);color:var(--ink2);font:13.5px/1.6 var(--sans)}',
+      '.cx-vy-logo{display:inline-block;line-height:0;margin-bottom:22px}',
+      '.cx-vy-logo img{display:block;width:240px;max-width:100%;height:auto}',
+      '.cx-vy-cols{display:grid;grid-template-columns:1fr;gap:22px}',
+      '@media (min-width:560px){.cx-vy-cols{grid-template-columns:repeat(2,1fr)}}',
+      '@media (min-width:1000px){.cx-vy-cols{grid-template-columns:repeat(4,1fr);gap:32px}}',
+      '.cx-vy-col h3{margin:0 0 10px;font:700 11px/1.2 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink)}',
+      '.cx-vy-col p{margin:0}',
+      '.cx-vy-col a{display:block;padding:3px 0;color:var(--gold);text-decoration:none}',
+      '.cx-vy-col .cx-vy-gap{margin-top:10px}',
+      '.cx-vy-col a:hover,.cx-vy-legal a:hover{text-decoration:underline}',
+      '.cx-vy-legal{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:24px;padding:14px 0 4px;border-top:1px solid var(--line);font:12px/1.5 var(--sans);color:var(--mut)}',
+      '.cx-vy-legal a{color:var(--mut);text-decoration:none}',
+      '@media (max-width:700px){.cx-vy-col a,.cx-vy-legal a{display:flex;align-items:center;min-height:44px;padding:0}}',
+      '@media (min-width:1200px){.cx-home-grid{grid-template-columns:repeat(6,1fr)}' +
+        '.cx-home-grid .cx-home-card{grid-column:span 2}' +
+        '.cx-home-grid .cx-home-card[data-home-card=property],.cx-home-grid .cx-home-card[data-home-card=upgrades]{grid-column:span 3}}'
+    ].join('\n');
+    document.head.appendChild(s);
+  }
 
   function card(c) {
     var el = K.api.el, a = el('a', 'cx-home-card');
@@ -58,14 +101,14 @@
   function videoBlock() {
     var el = K.api.el, box = el('section', 'cx-home-video');
     box.setAttribute('data-home', 'video');
-    box.appendChild(el('h2', 'cx-wn-title', 'Walkthrough video'));
-    box.appendChild(el('p', 'meta', 'SAFE at Level 1: Assess, then Monitor, then Respond, then My Property. About 30 seconds. Captions are on by default.'));
+    box.appendChild(el('h2', 'cx-wn-title', 'Meet SAFE by Vyanet'));
+    box.appendChild(el('p', 'meta', 'See how SAFE helps you understand your property, review activity, and turn findings into next steps. 48 seconds · Sample portal.'));
     var v = el('video', 'cx-home-player');
     v.controls = true; v.preload = 'metadata'; v.setAttribute('playsinline', '');
-    v.setAttribute('aria-label', 'SAFE walkthrough video');
+    v.setAttribute('aria-label', 'Meet SAFE by Vyanet');
     var s = el('source'); s.type = 'video/mp4';
     var tr = el('track'); tr.kind = 'captions'; tr.srclang = 'en'; tr.label = 'English'; tr.default = true;
-    var miss = el('p', 'cx-wn-note', 'The walkthrough video is not in this build.');
+    var miss = el('p', 'cx-wn-note', 'The SAFE video is not in this build.');
     miss.hidden = true; miss.setAttribute('data-home', 'video-missing');
     // A missing file fires an error on the source element, not always on the player: check both.
     function gone() { miss.hidden = false; v.hidden = true; }
@@ -77,10 +120,19 @@
       s.src = u; v.appendChild(s);
       return encBlob(CAPTIONS, 'text/vtt').then(function (c) { tr.src = c; v.appendChild(tr); }, function () {});
     }).then(function () { v.load(); }, gone);
+    encBlob(POSTER, 'image/jpeg').then(function (u) { v.poster = u; }, function () {});
     return box;
   }
+  function footer() {
+    var box = K.api.el('div', 'cx-vy-foot', 'Vyanet Operating Group, Inc.');
+    box.setAttribute('role', 'contentinfo');
+    box.setAttribute('data-home', 'footer');
+    return box;
+  }
+
   function overview(panel) {
     var el = K.api.el;
+    css();
     if (K.setIntel) K.setIntel(true);
     K.start(panel, 'Home');
     panel.appendChild(el('h2', 'cx-wn-title', 'Welcome to your SAFE property view'));
@@ -88,7 +140,8 @@
       'SAFE looks at your property through four lenses: Security (including access and emergency response), Assets, Fire, and ' +
       'Environment (observations only, not maintenance advice). This report is drawn from the aerial image, county records and your ' +
       'property\'s devices. It is organised in three steps: Assess, to understand your property\'s risks; Monitor, to stay aware over ' +
-      'time; and Respond, to be ready to act. My Property is where you add what only you know.');
+      'time; and Respond, to be ready to act. My Property is where you add what only you know. SAFE Upgrades shows what is ' +
+      'included and what you could add; it is a Sample.');
     blurb.setAttribute('data-home', 'blurb');
     panel.appendChild(blurb);
     panel.appendChild(videoBlock());
@@ -96,7 +149,8 @@
     var grid = el('div', 'cx-home-grid');
     CARDS.forEach(function (c) { grid.appendChild(card(c)); });
     panel.appendChild(grid);
-    panel.appendChild(el('p', 'cx-mock-note', 'Level 1: aerial image and public records. Items marked mockup or preview are not connected.'));
+    panel.appendChild(el('p', 'cx-mock-note', 'Aerial image and public records. Items marked Sample are not connected.'));
+    panel.appendChild(footer());
     return true;
   }
   K.page({

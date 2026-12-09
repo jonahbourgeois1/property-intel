@@ -83,7 +83,7 @@
     var el = K.api.el, r = resp();
     var box = el('section', 'cx-wn-block cx-wn-wide');
     box.setAttribute('data-resp', 'contacts');
-    box.appendChild(el('h3', '', 'Emergency contacts'));
+    box.appendChild(el('h3', '', 'Emergency contacts · Sample'));
     box.appendChild(el('p', 'meta', 'Who is called, in order. You type these; they stay in this browser and are not sent anywhere.'));
     if (!r.contacts.length) box.appendChild(el('p', 'cx-wn-note', 'No contacts yet.'));
     r.contacts.forEach(function (c, i) {
@@ -109,14 +109,14 @@
   function checklists(panel) {
     var el = K.api.el, box = el('section', 'cx-wn-block cx-wn-wide');
     box.setAttribute('data-resp', 'checklists');
-    box.appendChild(el('h3', '', 'Event checklists'));
+    box.appendChild(el('h3', '', 'Event checklists · Sample'));
     box.appendChild(el('p', 'meta', 'What to do for each kind of event. Vyanet writes and approves these steps.'));
     var grid = el('div', 'cx-wn-grid');
     CHECKLISTS.forEach(function (name) {
       var c = el('article', 'cx-wn-card');
       c.setAttribute('data-checklist', name);
       c.appendChild(el('div', 'cx-wn-label', name));
-      c.appendChild(el('p', 'cx-wn-empty', 'Template, pending Vyanet approval'));
+      c.appendChild(el('p', 'cx-wn-empty', 'Sample template, pending Vyanet approval'));
       c.appendChild(el('p', 'cx-wn-note', 'No steps yet.'));
       grid.appendChild(c);
     });
@@ -160,19 +160,19 @@
     var cb = el('input'); cb.type = 'checkbox'; cb.setAttribute('data-gate-optin', '1'); cb.checked = !!r.gateOptIn;
     cb.addEventListener('change', function () { var rr = resp(); rr.gateOptIn = cb.checked; saveResp(rr); K.api.redraw(); });
     lab.appendChild(cb);
-    lab.appendChild(el('span', '', 'Include a gate code line (opt-in, off by default)'));
+    lab.appendChild(el('span', '', 'Include a gate code line (Sample, opt-in, off by default)'));
     gate.appendChild(lab);
-    gate.appendChild(el('p', 'cx-wn-note', r.gateOptIn ? 'Gate code: Provided on request. No code is stored in this mockup.' : 'Gate code: not included.'));
+    gate.appendChild(el('p', 'cx-wn-note', r.gateOptIn ? 'Gate code: Provided on request. No code is stored in this Sample.' : 'Gate code: not included.'));
     box.appendChild(gate);
-    var share = K.row(disabledBtn('Share a read-only link · Not connected'), disabledBtn('Send to monitoring center · Not connected'));
+    var share = K.row(disabledBtn('Share a read-only link · Sample, not connected'), disabledBtn('Send to monitoring center · Sample, not connected'));
     box.appendChild(share);
-    box.appendChild(el('p', 'cx-mock-note', 'Mockup: sharing is off. Fire monitoring here adds to code-required alarm monitoring and never replaces it.'));
+    box.appendChild(el('p', 'cx-mock-note', 'Sample: sharing is off. Fire monitoring here adds to code-required alarm monitoring and never replaces it.'));
     panel.appendChild(box);
   }
   function responsePlan(panel) {
     var el = K.api.el;
     panel.appendChild(el('h2', 'cx-wn-title', 'Response plan'));
-    panel.appendChild(el('p', 'meta', 'Get ready before anything happens: who to call, what to do, and what a responder would be told.'));
+    panel.appendChild(el('p', 'meta', 'Plan ahead for a fire, medical emergency, or intrusion. Start with who to call and what information responders would need.'));
     contacts(panel);
     checklists(panel);
     sheet(panel);

@@ -101,16 +101,16 @@
     return [
       {id: 's-roof', cat: 'Imagery', real: false, type: 'Roof and structure', date: S,
         desc: 'A roof or structure change would be outlined here once a second aerial capture is compared.',
-        source: 'Sample entry · imagery comparison not run', regions: ['region:r36']},
+        source: 'Sample entry · imagery comparison not run', regions: []},
       {id: 's-veg', cat: 'Imagery', real: false, type: 'Vegetation near the house', date: S,
         desc: 'Vegetation growth or clearing around the house would be outlined here.',
-        source: 'Sample entry · imagery comparison not run', regions: ['region:r104', 'region:r34', 'region:r169']},
+        source: 'Sample entry · imagery comparison not run', regions: []},
       {id: 's-new', cat: 'Imagery', real: false, type: 'New structures or pavement', date: S,
         desc: 'A new structure or new paving would be outlined here.',
-        source: 'Sample entry · imagery comparison not run', regions: ['region:rr-h1-driveway']},
+        source: 'Sample entry · imagery comparison not run', regions: []},
       {id: 's-water', cat: 'Imagery', real: false, type: 'Water and irrigation', date: S,
         desc: 'A change in lawns or irrigation would be outlined here.',
-        source: 'Sample entry · imagery comparison not run', regions: ['region:rr-h1-lawn-court-house', 'region:rr-h1-lawn-east']},
+        source: 'Sample entry · imagery comparison not run', regions: []},
       {id: 's-dev', cat: 'Devices', real: false, type: 'Devices added, removed or offline', date: 'Sample',
         desc: 'A device added, removed or gone offline would be listed here. No earlier roster to compare.',
         source: 'Sample entry · no earlier device roster', regions: []},
@@ -314,7 +314,7 @@
     var visit = visitInfo();
     var root = el('div', 'cx-chg');
     root.setAttribute('data-chg-panel', '1');
-    root.appendChild(el('div', 'cx-chg-kicker', 'Property change log · mockup'));
+    root.appendChild(el('div', 'cx-chg-kicker', 'Property change log · Sample'));
     root.firstChild.style.cssText = 'font:700 10px/1.3 "DM Sans",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#b9b2a3';
     root.appendChild(el('h3', '', 'Changes over time'));
 
