@@ -339,14 +339,6 @@
     grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'Narrow to one part of SAFE');
     LETTERS.forEach(function (k) { grid.appendChild(cell(k, list)); });
     panel.appendChild(grid);
-    var open = K.openAsks().length, qs = K.asks();
-    panel.appendChild(el('p', 'cx-open', open ? open + ' ' + K.plural(open, 'question') + ' are listed on the Questions tab.' : (qs.length ? 'All questions in this report have answers.' : 'This report has no questions.')));
-    if (qs.length) {
-      var go = el('button', 'cx-btn', 'Open Questions');
-      go.type = 'button';
-      go.addEventListener('click', function () { setSub('questions'); });
-      panel.appendChild(K.row(go));
-    }
 
     panel.appendChild(levelCard());
     panel.appendChild(el('p', 'meta', 'Cameras and alarm devices are on Monitor · Devices.'));
