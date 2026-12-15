@@ -1,5 +1,11 @@
 # H1 Lane 3 viewer changes
 
+## 2026-12-15 — Publish the current H1 viewer (portal 20.21), locked
+
+- **What and why:** Jonah's Dec 15 go to publish the current local viewer. Every page now opens behind the SAFE passphrase gate. The page itself, its scripts, the report data and all imagery, stills, models and video are sealed with the lot key and opened in the browser only after the passphrase checks out.
+- **Files and rebuild:** Each HTML file is a generic gate. `s/*.bin` holds the sealed pages and media under opaque names, `d/*.bin` the sealed report data, and `review-config.js` is unchanged. `vendor/hosted-gate.js` is the only plain script, and it holds no property data.
+- **Hosted differences:** The live camera relay, the events feed and the local brand film need the local services. On this site they show the last saved still or "Live feed available in local viewer".
+
 ## 2026-12-09 — Keep Q&A clear of Cameras
 
 - **What and why:** The floating Q&A button hides while the Cameras strip or expanded grid is open. It returns when Cameras closes.
