@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Awbrey Glen Hole 1 · Roll Lab</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+</head>
+<body>
+  <header>
+    <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#c0f37c"/><path d="M14 25V7l14 5-14 5M10 21c-8 4 0 9 9 8s14-7 1-8" stroke="#11211c" stroke-width="2" stroke-linejoin="round" fill="none"/></svg>
+    <strong>Roll Lab</strong><span class="version" id="version"></span>
+    <div class="location">Awbrey Glen Hole 1<span>Bend, Oregon · Nearmap · Jul 2, 2026</span></div>
+    <select id="preset" aria-label="Starting position">
+      <option>North approach</option><option>North green</option><option>Mid fairway</option><option>South fairway</option><option>Bunker approach</option>
+    </select>
+    <button id="overview">Full hole</button>
+  </header>
+  <main>
+    <div id="viewport">
+      <canvas id="view" aria-label="Awbrey Glen Hole 1. Drag to orbit, right-drag to pan, scroll to zoom."></canvas>
+      <canvas id="trace"></canvas>
+      <div class="tools glass">
+        <button id="focus" title="Frame the simulated roll">Focus ball</button>
+        <button id="top">Top down</button>
+        <span class="divider"></span>
+        <select id="layer" aria-label="Terrain layer">
+          <option value="mesh" selected>3D mesh</option><option value="photo">Aerial 3D</option>
+          <option value="grade">Slope</option><option value="contour">Contours</option><option value="surfaces">Surfaces</option>
+        </select>
+      </div>
+      <div class="map glass">
+        <b>N ↑</b>
+        <button id="mini" title="Click to move the camera" aria-label="Course overview: click to move camera">
+          <img alt="" src="mini.jpg"><i id="dot"></i><i id="center"></i>
+        </button>
+      </div>
+      <div id="legend" class="glass" hidden></div>
+      <div id="notice" role="status">Loading elevation and imagery…</div>
+      <div class="results glass">
+        <div><small>Roll distance</small><b id="distance">—</b></div>
+        <div><small>Height change</small><b id="delta">—</b></div>
+        <div><small>Start slope</small><b id="slope">—</b></div>
+        <div><small>Roll time</small><b id="duration">—</b></div>
+      </div>
+      <div class="hint">Drag to orbit &nbsp; · &nbsp; Right-drag to pan &nbsp; · &nbsp; Scroll to zoom</div>
+    </div>
+    <aside class="glass">
+      <div class="title"><h1>Ball setup</h1><button id="reset">Reset</button></div>
+      <div class="actions">
+        <button id="place" aria-pressed="false" aria-describedby="help">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="M5 17q7 4 14 0M12 19v3"/></svg>
+          Place ball
+        </button>
+        <button id="aim" aria-pressed="false" aria-describedby="help">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="1"/></svg>
+          Aim
+        </button>
+      </div>
+      <p id="help" aria-live="polite">Drag to explore the course.</p>
+      <label for="heading">Direction <output id="bearing"></output></label>
+      <input id="heading" type="range" min="0" max="359" value="10">
+      <label for="speed">Launch speed <output id="velocity"></output></label>
+      <input id="speed" type="range" min="0.1" max="15" step="0.1" value="9">
+      <div class="pair">Ball surface <output id="surface"></output></div>
+      <div id="route" aria-label="Predicted surface sequence"></div>
+      <div id="green" hidden>
+        <label for="stimp">Green speed <output id="feet"></output></label>
+        <input id="stimp" type="range" min="6" max="15" step=".5" value="10">
+      </div>
+      <div class="line"></div>
+      <div class="pair"><span>Terrain display</span><select id="height" aria-label="Visual height multiplier">
+        <option value="1">1× true</option><option value="2">2×</option><option value="4">4×</option>
+      </select></div>
+      <button id="play" disabled>▶ &nbsp; Roll ball</button>
+      <p class="note">Estimated surfaces from aerial imagery. Unmapped ground plays as rough. Water stops the ball. No tree collisions or surveyed breaks.</p>
+    </aside>
+  </main>
+  <script type="module" src="viewer.mjs"></script>
+</body>
+</html>
