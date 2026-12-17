@@ -3,8 +3,9 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {field, roll} from './physics.mjs';
 import {buildTerrain, loadMesh} from './terrain.mjs';
 import {colors, surfaceAt} from './surfaces.mjs';
+import {createMaps} from './maps.mjs';
 
-const BUILD = 'v0.6';
+const BUILD = 'v2.2';
 const $ = id => document.getElementById(id);
 const presets = [
   {x:81,z:104,heading:10,speed:9},
@@ -37,8 +38,9 @@ async function fetchLocal(url, method) {
 
 async function main() {
   $('version').textContent = BUILD;
-  const [info, buffer] = await Promise.all([fetchLocal('course.json','json'),fetchLocal('heights.bin','arrayBuffer')]);
-  const sample = field(info,new Float32Array(buffer));
+  const [info, buffer, data, bounds] = await Promise.all([fetchLocal('course.json','json'),fetchLocal('heights.bin','arrayBuffer'),fetchLocal('hole1/map.json','json'),fetchLocal('services/bounds.json','json')]);
+  const heights=new Float32Array(buffer);
+  const sample = field(info,heights);
   const scene = new T.Scene();
   const renderer = new T.WebGLRenderer({canvas:$('view'),alpha:true,antialias:true});
   const camera = new T.PerspectiveCamera(43,1,.12,3000);
@@ -51,6 +53,7 @@ async function main() {
   scene.add(ground);
   const ctx = $('trace').getContext('2d');
   let w,h,mesh,loading,scale=1;
+  let maps, inLab=false, labLayer='mesh';
   let start, result, mode, elapsed=0, playing=false, last=null, frame=0;
   const point = new T.Vector3();
   function project(p) {
@@ -63,11 +66,19 @@ async function main() {
     $(id).style.left = `${100*(p.x-left)/width}%`;
     $(id).style.top = `${100*(p.z-top)/height}%`;
   }
+  let topDown;
   function drawScene() {
     if (!w) return;
+    const overhead=controls.getPolarAngle()<.01;
+    if (topDown!==overhead) {
+      topDown=overhead;
+      $('top').textContent=overhead?'Angled view':'Top down';
+      $('top').setAttribute('aria-pressed',String(overhead));
+    }
     renderer.render(scene,camera);
     mark('center',controls.target);
-    if (result) overlay();
+    if (inLab && result) overlay();
+    else maps?.draw();
   }
   function resize() {
     w = $('viewport').clientWidth;
@@ -78,7 +89,7 @@ async function main() {
     $('trace').width = w*ratio;
     $('trace').height = h*ratio;
     ctx.setTransform(ratio,0,0,ratio,0,0);
-    const offset = matchMedia('(max-width:800px)').matches ? 0 : document.querySelector('aside').offsetWidth/2;
+    const offset = matchMedia('(max-width:800px)').matches ? 0 : $(inLab?'ballPanel':'panel').offsetWidth/2;
     camera.setViewOffset(w,h,-offset,0,w,h);
     drawScene();
   }
@@ -222,7 +233,7 @@ async function main() {
     $('duration').textContent=`${result.time.toFixed(1)} s`;
     $('play').disabled=false;
     notify(result.status==='Stopped' ? '' : result.status==='Water hazard' ? 'Water hazard · roll ends at shore' : `${result.status} · path truncated`,0);
-    overlay();
+    if (inLab) overlay();
   }
   function tick(now) {
     if (!playing) return;
@@ -266,8 +277,8 @@ async function main() {
   });
   for (const id of ['speed','heading','stimp']) $(id).oninput=predict;
   $('focus').onclick=()=>focus();
-  $('top').onclick=()=>look({x:controls.target.x,y:controls.target.y/scale,z:controls.target.z},controls.getDistance(),true);
-  $('overview').onclick=()=>look({x:92,y:0,z:274},Math.max(970,390*h/w),true);
+  $('top').onclick=()=>look({x:controls.target.x,y:controls.target.y/scale,z:controls.target.z},controls.getDistance(),controls.getPolarAngle()>=.01);
+  $('overview').onclick=()=>maps.goSection(0);
   $('mini').onclick=e=>{
     const box=$('mini').getBoundingClientRect();
     const [left,top,width,height]=info.texture;
@@ -276,24 +287,52 @@ async function main() {
     else notify('Outside terrain coverage');
   };
   const ray=new T.Raycaster();
+  let dragging=false;
+  function terrainPoint(e) {
+    const rect=$('view').getBoundingClientRect();
+    ray.setFromCamera({x:2*(e.clientX-rect.left)/w-1,y:1-2*(e.clientY-rect.top)/h},camera);
+    const hit=ray.intersectObject(ground)[0]?.point;
+    return hit && sample(hit.x,hit.z);
+  }
   $('view').addEventListener('pointerdown',e=>{
-    down=mode && e.isPrimary && e.button===0 ? e : null;
-  });
+    if (dragging) return;
+    down=(!inLab || mode) && e.isPrimary && e.button===0 ? e : null;
+    if (!inLab && down && maps?.ops.canDrag(e.offsetX,e.offsetY)) {
+      dragging=true;
+      controls.enabled=false;
+      $('view').setPointerCapture(e.pointerId);
+    }
+  },true);
   // A drag is navigation even if the pointer comes back to its starting point.
   function moved(e) {
     return e.pointerId!==down.pointerId || Math.hypot(e.clientX-down.clientX,e.clientY-down.clientY)>4;
   }
   $('view').addEventListener('pointermove',e=>{
-    if (down && moved(e)) down=null;
+    if (!dragging && down && moved(e)) down=null;
   });
-  $('view').addEventListener('pointercancel',()=>{down=null;});
+  function releaseDrag(e) {
+    if (dragging && e.pointerId!==down.pointerId) return;
+    dragging=false;
+    controls.enabled=true;
+    down=null;
+  }
+  $('view').addEventListener('pointercancel',releaseDrag);
+  $('view').addEventListener('lostpointercapture',releaseDrag);
   $('view').addEventListener('pointerup',e=>{
-    if (!mode || !down || moved(e)) return;
+    if(dragging){
+      if(e.pointerId!==down.pointerId) return;
+      const relocate=moved(e) && maps.ops.mode()==='edit';
+      releaseDrag(e);
+      if(relocate) maps.ops.groundClick(terrainPoint(e));
+      return;
+    }
+    if (!down || moved(e)) return;
     down=null;
     const rect=$('view').getBoundingClientRect();
-    ray.setFromCamera({x:2*(e.clientX-rect.left)/w-1,y:1-2*(e.clientY-rect.top)/h},camera);
-    const hit=ray.intersectObject(ground)[0]?.point;
-    const p=hit && sample(hit.x,hit.z);
+    if (!inLab && maps.ops.mode()) return maps.ops.groundClick(terrainPoint(e));
+    if (!inLab) return maps.pick(e.clientX-rect.left,e.clientY-rect.top);
+    if (!mode) return;
+    const p=terrainPoint(e);
     if (!p) return notify('Outside terrain coverage');
     if (mode==='place') {
       if (surfaceAt(p.x,p.z)==='Water') return notify('Place the ball on dry ground');
@@ -332,23 +371,26 @@ async function main() {
       try {
         loading ??= loadMesh();
         const model = await loading;
-        if (!mesh) scene.add(model);
+        if (!mesh) {
+          maps.attach(model);
+          scene.add(model);
+        }
         mesh=model;
         if ($('layer').value==='mesh') {
           $('height').value='1';
-          notify('Mesh view · roll still follows bare ground');
+          notify('');
         }
       } catch (err) {
         loading=null;
         if ($('layer').value==='mesh') {
           $('layer').value='photo';
-          notify(`Mesh unavailable: ${err.message}`);
+          notify('3D mesh unavailable · using aerial terrain',4000);
         }
       }
     } else notify('');
     applyLayer();
   }
-  $('layer').onchange=selectLayer;
+  $('layer').onchange=()=>{labLayer=$('layer').value;selectLayer();};
   function reset() {
     const settings=presets[$('preset').selectedIndex];
     start=sample(settings.x,settings.z);
@@ -359,9 +401,24 @@ async function main() {
     focus();
   }
   $('reset').onclick=$('preset').onchange=reset;
+  function switchView(isRoll) {
+    if (inLab===isRoll) return;
+    tool();
+    if (playing) $('play').click();
+    inLab=isRoll;
+    $('layer').value=inLab ? labLayer : mesh || loading ? 'mesh' : 'photo';
+    notify('');
+    resize();
+    applyLayer();
+    if (inLab) focus();
+    else maps.goSection($('section').selectedIndex);
+  }
   controls.addEventListener('change',drawScene);
   resize();
+  maps=createMaps({info,data,bounds,ground,heights,sample,ctx,project,look,switchView,drawScene,notify,
+    size:()=>({w,h,range:controls.getDistance()})});
   reset();
+  maps.start();
   new ResizeObserver(resize).observe($('viewport'));
   await selectLayer();
   document.body.dataset.ready='true';

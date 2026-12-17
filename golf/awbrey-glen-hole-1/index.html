@@ -3,32 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Awbrey Glen Hole 1 · Roll Lab</title>
+  <title>Awbrey Glen Hole 1 · VYANET Golf Mapping</title>
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./services.css">
   <script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
 </head>
-<body>
+<body data-tab="mesh">
   <header>
-    <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#c0f37c"/><path d="M14 25V7l14 5-14 5M10 21c-8 4 0 9 9 8s14-7 1-8" stroke="#11211c" stroke-width="2" stroke-linejoin="round" fill="none"/></svg>
-    <strong>Roll Lab</strong><span class="version" id="version"></span>
-    <div class="location">Awbrey Glen Hole 1<span>Bend, Oregon · Nearmap · Jul 2, 2026</span></div>
-    <select id="preset" aria-label="Starting position">
-      <option>North approach</option><option>North green</option><option>Mid fairway</option><option>South fairway</option><option>Bunker approach</option>
-    </select>
-    <button id="overview">Full hole</button>
+    <img id="brand" src="services/brand.png" alt="VYANET Golf Course Intelligence">
+    <strong>Awbrey Glen</strong><b class="hole">Hole 1</b><span class="version" id="version"></span>
+    <nav id="tabs" aria-label="Hole 1 views">
+      <button data-page="mesh" aria-pressed="true">Course</button>
+      <button data-page="ids">Irrigation</button>
+      <button data-page="work">Work log</button>
+      <button data-page="roll">Roll Lab</button>
+      <button data-page="services">Services</button>
+    </nav>
   </header>
   <main>
     <div id="viewport">
       <canvas id="view" aria-label="Awbrey Glen Hole 1. Drag to orbit, right-drag to pan, scroll to zoom."></canvas>
       <canvas id="trace"></canvas>
       <div class="tools glass">
-        <button id="focus" title="Frame the simulated roll">Focus ball</button>
-        <button id="top">Top down</button>
-        <span class="divider"></span>
-        <select id="layer" aria-label="Terrain layer">
-          <option value="mesh" selected>3D mesh</option><option value="photo">Aerial 3D</option>
-          <option value="grade">Slope</option><option value="contour">Contours</option><option value="surfaces">Surfaces</option>
-        </select>
+        <button id="focus" class="lab" title="Frame the simulated roll">Focus ball</button>
+        <button id="top" aria-pressed="false">Top down</button>
+        <button id="overview" class="lab">Full hole</button>
       </div>
       <div class="map glass">
         <b>N ↑</b>
@@ -38,16 +37,162 @@
       </div>
       <div id="legend" class="glass" hidden></div>
       <div id="notice" role="status">Loading elevation and imagery…</div>
-      <div class="results glass">
+      <div class="results glass lab">
         <div><small>Roll distance</small><b id="distance">—</b></div>
         <div><small>Height change</small><b id="delta">—</b></div>
         <div><small>Start slope</small><b id="slope">—</b></div>
         <div><small>Roll time</small><b id="duration">—</b></div>
       </div>
+      <div id="mapKey" class="glass maps" hidden></div>
+      <div id="measureBar" class="glass" hidden>
+        <span id="reading">Tap two points to measure</span>
+        <button id="clearMeasure">Clear</button><button id="endMeasure">Done</button>
+      </div>
       <div class="hint">Drag to orbit &nbsp; · &nbsp; Right-drag to pan &nbsp; · &nbsp; Scroll to zoom</div>
     </div>
-    <aside class="glass">
-      <div class="title"><h1>Ball setup</h1><button id="reset">Reset</button></div>
+    <aside class="glass maps" id="panel">
+      <h1 id="headingMap">Course map</h1>
+      <label class="field" id="area">Area
+        <select id="section">
+          <option>Full hole</option><option>Tee</option><option>Landing area</option><option>Approach</option><option selected>Green</option>
+        </select>
+      </label>
+      <label class="field" id="courseMenu">View
+        <select id="courseView">
+          <option value="mesh">3D terrain</option><option value="photo">Aerial photo</option>
+          <option value="topo">Elevation contours</option><option value="thermal">Thermal illustration</option>
+          <option value="drone">Drone photos &amp; video</option>
+        </select>
+      </label>
+      <label class="field" id="irrigationMenu" hidden>Task
+        <select id="irrigationTask">
+          <option value="ids">Find a head or valve</option><option value="spray">Check spray coverage</option>
+          <option value="night">Inspect thermal images</option><option value="toro">Prepare Toro files</option>
+        </select>
+      </label>
+      <p id="about"></p>
+      <section id="guide" class="stack" hidden>
+        <button class="tier" data-go="topo"><b>1. Course Map</b>Measure distances and see slopes.</button>
+        <button class="tier" data-go="ids"><b>2. Irrigation Map</b>Locate sprinklers and check coverage.</button>
+        <button class="tier" data-go="work"><b>3. Working Course</b>Assign repairs and track their history.</button>
+        <details><summary>Additional services</summary>
+          <button id="dockCard" data-go="drone">On-course drone station →</button>
+          <button data-go="night">Night inspections →</button>
+          <button data-go="toro">Toro map preparation →</button>
+        </details>
+        <div class="links"><a href="services/VYANET-Golf-Services-Brochure-2pg.pdf" target="_blank" rel="noopener">Packages (PDF)</a><a href="services/VYANET-Toro-Ready-Flyer.pdf" target="_blank" rel="noopener">Toro guide (PDF)</a></div>
+      </section>
+      <section id="handoff" class="stack" hidden>
+        <details name="toroSteps"><summary>1. Download the background map</summary>
+        <p>Keep all three files together. Nearmap imagery, NAD83 / UTM 10N, meters.</p>
+        <div class="links"><a download href="fairway.jpg">Image</a><a download href="services/fairway.jgw">World file</a><a download href="services/fairway.prj">Projection</a></div>
+        </details>
+        <details name="toroSteps"><summary>2. Export head locations</summary>
+        <p>Includes local edits. Confirm station IDs with the controller. Only the CSV includes valves.</p>
+        <div class="actions"><button id="pointsCsv">Map CSV</button><button id="dxf">Heads DXF</button></div>
+        </details>
+        <details name="toroSteps"><summary>3. Compare with the controller</summary>
+        <p>Upload a Hole 1 CSV with id, easting, northing in EPSG:26910 meters. Check missing IDs and heads farther apart than the tolerance.</p>
+        <label for="tolerance">Tolerance (ft)<input id="tolerance" type="number" min="0" max="1000" value="6" step=".5"></label>
+        <input type="file" id="baseline" accept=".csv" aria-label="Controller map CSV">
+        <p id="difference" role="status"></p><button id="diffCsv" hidden>Download differences</button>
+        </details>
+        <details name="toroSteps"><summary>4. Verify Spatial Adjust</summary>
+        <p>Check for leaks before tuning run times. Compare turf conditions afterward.</p>
+        <button data-go="night">Night inspection →</button>
+        <button data-go="night" id="verify">Compare before &amp; after →</button>
+        </details>
+        <p>Ask your Toro distributor to review and import the files. VYANET is independent of Toro.</p>
+        <a href="services/VYANET-Toro-Ready-Flyer.pdf" target="_blank" rel="noopener">Read the Toro flyer ↗</a>
+      </section>
+      <section id="nightPanel" class="stack" hidden>
+        <select id="surveyPair" aria-label="Survey comparison">
+          <option value="cycle">Overnight irrigation cycle</option>
+          <option value="season">Before &amp; after · Spatial Adjust</option>
+        </select>
+        <div class="switches"><button id="running" aria-pressed="true">1 · Running</button><button id="dawn" aria-pressed="false">2 · Pre-dawn</button></div>
+        <div class="switches" hidden><button id="before">Before</button><button id="after">After</button></div>
+        <p id="passStatus">No image loaded</p>
+        <details><summary>Load a thermal image</summary>
+          <p>Use a north-up, colorized PNG or JPEG covering the exact Nearmap extent (2744 × 8192 or 1372 × 4096). Preview only, cleared on reload. Use the flight’s own calibration.</p>
+          <label for="passDate">Flight date<input id="passDate" type="date"></label>
+          <input id="passFile" type="file" accept="image/png,image/jpeg" aria-label="Registered pass image">
+          <button id="removePass">Clear this pass</button>
+        </details>
+        <p id="passHint"></p>
+        <button id="nightSpot" class="primary">Pin an observation</button>
+        <button id="nightReport">Export inspection pins</button>
+      </section>
+      <section id="jobs" class="stack" hidden>
+        <button id="newSpot" class="primary">Log work at a spot</button>
+        <div class="switches" id="jobFilters"><button data-filter="Open">Open</button><button data-filter="Fixed">Fixed</button><button data-filter="All" aria-pressed="true">All</button></div>
+        <button id="allJobs" hidden>Clear filters</button>
+        <div id="jobList" class="stack"></div>
+        <details id="reports"><summary>Filter by date or export</summary>
+          <label for="workDay">Date<input id="workDay" type="date"></label>
+          <div class="actions"><button id="logCsv">Log CSV</button><button id="logJson">With photos</button></div>
+        </details>
+        <p>Saved in this browser only.</p>
+      </section>
+      <div id="drape" hidden>
+        <label for="opacity">Overlay opacity <output id="percent">85%</output></label>
+        <input id="opacity" type="range" min="0" max="100" value="85">
+        <div id="ramp" hidden><div id="gradient"></div><div id="ends"></div></div>
+      </div>
+      <button id="measure" class="primary" aria-pressed="false">Measure distance</button>
+      <div id="irrigation" hidden>
+        <div id="gapPanel" hidden><button id="gaps" aria-pressed="false">Show coverage gaps</button><p id="gapResult"></p></div>
+        <form id="findForm">
+          <input type="search" id="query" aria-label="Find head or valve" autocomplete="off" placeholder="Head or valve ID" list="fixtureList">
+          <datalist id="fixtureList"></datalist><button>Find</button>
+        </form>
+        <div id="selected" hidden>
+          <div class="title"><strong id="fixtureId"></strong><button id="clear" aria-label="Clear selection">×</button></div>
+          <div id="details"></div>
+          <p id="remark"></p>
+          <div class="actions"><button id="animate">Play spray</button><button id="logAt">Log work</button></div>
+          <details id="locationTools"><summary>More actions</summary>
+            <div class="actions"><button id="zoom">Zoom in</button><button id="history">History</button><button id="adjust">Edit</button></div>
+          </details>
+          <div id="editing" hidden>
+            <p>Drag the marker or tap a new spot. Changes stay in this browser.</p>
+            <label id="arcLabel" for="fan">Fan direction <output id="azimuth"></output></label>
+            <input id="fan" type="range" min="0" max="359">
+            <div class="actions"><button id="restore">Restore</button><button id="finishEdit">Done</button></div>
+          </div>
+        </div>
+        <details id="browse"><summary>Browse locations <span id="total"></span></summary>
+          <div id="filters"></div>
+          <div id="directory"></div>
+        </details>
+        <details id="options"><summary>Map options</summary>
+          <div class="switches">
+            <button aria-pressed="true" id="markers">Markers</button>
+            <button aria-pressed="true" id="numbers">IDs</button>
+            <button aria-pressed="false" id="coverage">Spray</button>
+          </div>
+          <a href="https://vyanetgolfmapping.github.io/awbrey-sprinkler-maps/hole1.html#v=ids" target="_blank" rel="noopener">Original map and maintenance ↗</a>
+        </details>
+        <p id="accuracy">Estimated locations. Verify in the field.</p>
+      </div>
+      <div id="media" hidden>
+        <button id="flyover">▶ &nbsp; Play flyover</button>
+        <details id="station"><summary>On-Course Drone Station</summary>
+          <img src="services/dock.png" alt="DJI Dock 3 station">
+          <p>VYANET manages the Dock 3 and Matrice 4TD, maintenance, flight planning, processing and FAA compliance. Requires power, internet and a clear launch site. An observer may be required.</p>
+          <label for="mission">Flight brief</label>
+          <select id="mission"><option>Weekly imagery refresh</option><option>Monthly course mapping</option><option>Night irrigation · two passes</option><option>Storm or drainage inspection</option><option>Seasonal thermal comparison</option><option>Post-renovation remap</option><option>Event flyover</option></select>
+          <button id="brief">Download Hole 1 brief</button>
+          <p>Planning only. No drone connected or flight scheduled.</p>
+        </details>
+        <div id="stills"></div>
+      </div>
+    </aside>
+    <aside class="glass lab" id="ballPanel">
+      <div class="title"><h1>Roll Lab</h1><button id="reset">Reset</button></div>
+      <select id="preset" aria-label="Starting position">
+        <option>North approach</option><option>North green</option><option>Mid fairway</option><option>South fairway</option><option>Bunker approach</option>
+      </select>
       <div class="actions">
         <button id="place" aria-pressed="false" aria-describedby="help">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="M5 17q7 4 14 0M12 19v3"/></svg>
@@ -63,20 +208,47 @@
       <input id="heading" type="range" min="0" max="359" value="10">
       <label for="speed">Launch speed <output id="velocity"></output></label>
       <input id="speed" type="range" min="0.1" max="15" step="0.1" value="9">
-      <div class="pair">Ball surface <output id="surface"></output></div>
-      <div id="route" aria-label="Predicted surface sequence"></div>
       <div id="green" hidden>
         <label for="stimp">Green speed <output id="feet"></output></label>
         <input id="stimp" type="range" min="6" max="15" step=".5" value="10">
       </div>
-      <div class="line"></div>
+      <button id="play" disabled>▶ &nbsp; Roll ball</button>
+      <div class="pair">Ball surface <output id="surface"></output></div>
+      <div id="route" aria-label="Predicted surface sequence"></div>
+      <details id="terrainOptions"><summary>Terrain settings</summary>
+      <select id="layer" aria-label="Terrain layer">
+        <option value="mesh" selected>3D mesh</option><option value="photo">Aerial 3D</option>
+        <option value="grade">Slope</option><option value="contour">Contours</option><option value="surfaces">Surfaces</option>
+      </select>
       <div class="pair"><span>Terrain display</span><select id="height" aria-label="Visual height multiplier">
         <option value="1">1× true</option><option value="2">2×</option><option value="4">4×</option>
       </select></div>
-      <button id="play" disabled>▶ &nbsp; Roll ball</button>
-      <p class="note">Estimated surfaces from aerial imagery. Unmapped ground plays as rough. Water stops the ball. No tree collisions or surveyed breaks.</p>
+      <p class="note">Surfaces are estimated from imagery. Unmapped ground plays as rough. Water stops the ball. Trees do not block it.</p>
+      </details>
     </aside>
   </main>
+  <dialog id="jobDialog">
+    <form id="jobForm" class="stack">
+      <div class="title"><strong id="jobTitle">Log work</strong><button type="button" id="dismiss" aria-label="Close job">×</button></div>
+      <p id="jobWhere"></p>
+      <label>Reported by<input id="worker" required maxlength="60" autocomplete="off" placeholder="Your name"></label>
+      <label>Assign to<input id="assigned" maxlength="60" placeholder="Crew member"></label>
+      <label>Type<select id="jobType"><option>Leak</option><option>Stuck head</option><option>Broken head</option><option>Coverage gap</option><option>Dry spot</option><option>Wet spot</option><option>Drainage</option><option>Maintenance</option><option>Other</option></select></label>
+      <label>Status<select id="jobStatus"><option>Open</option><option>Fixed</option></select></label>
+      <textarea id="jobNote" required maxlength="1600" aria-label="Work note" placeholder="What did you find or fix?"></textarea>
+      <label for="jobPhoto">Optional photo · stored on this device</label>
+      <input type="file" id="jobPhoto" accept="image/jpeg,image/png,image/webp">
+      <p id="jobError" role="alert"></p>
+      <button class="primary" id="saveJob">Save to this browser</button>
+      <div id="timeline"></div>
+    </form>
+  </dialog>
+  <dialog id="lightbox">
+    <div class="title"><b id="caption"></b><button id="closeMedia" aria-label="Close media">×</button></div>
+    <video id="movie" controls playsinline hidden></video>
+    <img id="still" alt="" hidden>
+    <div class="actions" id="paging"><button id="previous">← Previous</button><button id="next">Next →</button></div>
+  </dialog>
   <script type="module" src="viewer.mjs"></script>
 </body>
 </html>
