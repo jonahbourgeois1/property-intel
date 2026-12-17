@@ -5,7 +5,9 @@ import {buildTerrain, makeFlag} from './terrain.mjs';
 import {colors, surfaceAt} from './surfaces.mjs';
 import {createMaps} from './maps.mjs';
 
-const BUILD = 'demo-1';
+import {zoomReplay} from './zoom.mjs';
+
+const BUILD = 'demo-2';
 const $ = id => document.getElementById(id);
 const presets = [
   {x:101,z:113,heading:8,speed:8.5},
@@ -249,6 +251,13 @@ async function main() {
       notify(`${result.status} · ${yards(result.distance)}`);
     }
   }
+  const closeup=zoomReplay(info.north);
+  $('zoomRoll').onclick=()=>{
+    tool();
+    if (playing) $('play').click();
+    const putt=presets[1];
+    closeup(result.path,()=>roll(sample,putt,{...putt,stimp:+$('stimp').value}).path);
+  };
   $('play').onclick=()=>{
     tool();
     if (playing) {

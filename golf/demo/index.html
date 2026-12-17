@@ -213,6 +213,7 @@
         <input id="stimp" type="range" min="6" max="15" step=".5" value="10">
       </div>
       <button id="play" disabled>▶ &nbsp; Roll ball</button>
+      <button id="zoomRoll" aria-haspopup="dialog">Zoomed in view</button>
       <div class="pair">Ball surface <output id="surface"></output></div>
       <div id="route" aria-label="Predicted surface sequence"></div>
       <details id="terrainOptions"><summary>Terrain settings</summary>
@@ -227,6 +228,24 @@
       </details>
     </aside>
   </main>
+  <dialog id="zoomDialog" aria-labelledby="zoomTitle">
+    <canvas id="zoomCanvas" aria-label="Close-up of the ball rolling across the green"></canvas>
+    <div class="zoomHead">
+      <div><strong id="zoomTitle">Zoomed in view</strong><small id="zoomSource"></small></div>
+      <button id="zoomClose" aria-label="Close zoomed in view">Close ×</button>
+    </div>
+    <div id="tracker">
+      <small>Local grid · meters</small>
+      <div>East <b id="zoomEast"></b></div>
+      <div>North <b id="zoomNorth"></b></div>
+      <div>Elevation <b id="zoomHeight"></b></div>
+    </div>
+    <div class="zoomFooter">
+      <button id="zoomPlay">Pause</button>
+      <input id="zoomTime" type="range" min="0" step="any" aria-label="Green replay position">
+      <span id="zoomSpeed"></span>
+    </div>
+  </dialog>
   <dialog id="jobDialog">
     <form id="jobForm" class="stack">
       <div class="title"><strong id="jobTitle">Log work</strong><button type="button" id="dismiss" aria-label="Close job">×</button></div>
