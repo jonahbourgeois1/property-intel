@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Property Intelligence · 2470 Laurelhurst Dr</title>
+<style>
+:root{--bg:#0b0f15;--panel:#121923;--line:#1f2937;--text:#e8edf3;--mut:#93a1b3}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:15px/1.4 "DM Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+header{flex:none;display:flex;align-items:center;gap:12px;padding:6px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header img{height:18px;width:auto;display:block}
+header .ttl{font-weight:700;font-size:15px}
+header .adr{margin-right:4px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;line-height:1.25;min-width:0}
+header .acct{font-weight:700;font-size:13px;color:var(--text)}
+header .full{color:var(--mut);font-size:12.5px}
+main{flex:1 1 auto;min-height:0;padding:4px 4px 2px;display:flex}
+.stage{position:relative;flex:1;min-height:0;background:#05080c;border-radius:6px;overflow:hidden}
+.frame{position:absolute;inset:0}
+.frame img.layer{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity 1.2s ease}
+.frame img.layer.on{opacity:1}
+.lab{position:absolute;left:10px;top:10px;background:rgba(11,15,21,.62);border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-weight:600;font-size:13px;pointer-events:none}
+.compass{position:absolute;left:10px;top:88px;width:92px;height:92px;padding:0;border-radius:50%;background:rgba(11,15,21,.62);border:1.5px solid #5d6b7f;touch-action:none;cursor:pointer}
+.compass.drag{cursor:grab}
+.compass svg{width:100%;height:100%;display:block;pointer-events:none}
+.compass:focus-visible{outline:2px solid var(--gold,#C9A96E);outline-offset:2px}
+#ndl{transform-origin:32px 32px;transition:transform .9s ease}
+.vb{position:absolute;left:112px;top:88px;height:92px;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;width:74px}
+.vb button{background:rgba(11,15,21,.62);color:var(--text);border:1px solid rgba(93,107,127,.9);border-radius:999px;padding:0 6px;font-weight:600;font-size:11px;line-height:16px;height:17px}
+.vb button[aria-pressed=true]{background:rgba(201,169,110,.88);color:var(--brand-accent-text,#0f0f0e);border-color:transparent}
+.vb button:focus-visible{outline:2px solid var(--gold,#C9A96E)}
+.play{position:absolute;left:10px;top:48px;background:rgba(11,15,21,.62);color:var(--text);border:1px solid rgba(201,169,110,.8);border-radius:999px;padding:5px 13px;font-weight:700;font-size:13px}
+.play:focus-visible{outline:2px solid var(--gold,#C9A96E)}
+.bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(31,41,55,.6);pointer-events:none}
+.bar i{display:block;height:100%;width:0;background:var(--gold,#C9A96E)}
+.creditrow{flex:none;flex-wrap:wrap;display:flex;align-items:center;gap:10px;padding:2px 10px 3px;color:var(--mut);font-size:11.5px;border-top:0}
+.credit{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}
+.credit svg{height:12px;width:auto}.credit .nm{display:inline-flex;align-items:center}
+.foot{margin-left:auto;display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;min-width:0}
+footer{display:contents}
+footer a{color:inherit}
+@media(max-width:760px){.compass{width:68px;height:68px;top:82px}.vb{left:86px;top:82px;height:68px;width:auto;flex-direction:row;justify-content:flex-start;align-items:center;gap:4px;flex-wrap:wrap;max-width:calc(100vw - 96px)}.vb button{height:26px;line-height:24px;padding:0 8px;font-size:12px}.play{top:44px}header{padding:5px 12px;row-gap:2px}header .ttl{font-size:14px}header .acct{font-size:12.5px}header .full{font-size:12px}.creditrow{flex-wrap:wrap;row-gap:1px}.foot{margin-left:0;width:100%;justify-content:flex-start;gap:10px}}
+@media(prefers-reduced-motion:reduce){.frame img.layer,#ndl{transition:none}}
+</style></head>
+<body>
+<header><span class="adr"><span class="acct">2470 LAURELHURST DR</span><span class="full">Eugene, OR 97402</span></span><img id="logo" alt="Vyanet"><span class="ttl">Property Intelligence</span></header>
+<main>
+ <div class="stage"><div class="frame" id="frame"></div>
+  <span class="lab" id="lab"></span>
+  <button class="play" id="play">❚❚ Pause</button>
+  <button class="compass" id="cmp" aria-label="Rotate the view. Click for the next view."><svg viewBox="0 0 64 64" aria-hidden="true">
+   <circle cx="32" cy="32" r="29" fill="none" stroke="#3b475a" stroke-width="1"/>
+   <text x="32" y="12" text-anchor="middle" font-size="9" font-weight="700" fill="#93a1b3" font-family="DM Sans,system-ui,sans-serif">N</text>
+   <g id="ndl"><path d="M32 15 L37 32 L32 29 L27 32 Z" fill="#C9A96E"/><path d="M32 49 L37 32 L32 35 L27 32 Z" fill="#5d6b7f"/></g>
+   <circle id="dot" cx="32" cy="32" r="6" fill="#C9A96E" opacity="0"/>
+  </svg></button>
+  <div class="vb" id="vb" role="group" aria-label="Jump to a view"></div>
+  <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+ </div>
+</main>
+<div class="creditrow"><div class="credit" id="credit"></div><footer class="foot" id="foot"></footer></div>
+<script src="vendor/brand-config.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(i){return document.getElementById(i)};
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+var B=window.SAFE_BRAND||{};
+if(B.wordmark){$('logo').src=B.wordmark.src;$('logo').alt=B.name||''}
+if(B.footer){var f=$('foot');f.appendChild(el('span','',(B.legalName||B.name||'')));
+ (B.footer.contacts||[]).forEach(function(c){var a=el('a','',c[0]);a.href=c[1]})}
+var NOTICE='Created with Extended Views\u00A9 2026 Nearmap US, Inc. \u00b7 aerial survey of June 24, 2026';
+var CREDIT_AERIAL='Aerial image from the June 24, 2026 survey \u00b7 \u00a9 2026 Nearmap';
+var NAMES={north:'North',northeast:'North-East',east:'East',southeast:'South-East',south:'South',southwest:'South-West',west:'West',northwest:'North-West'};
+function dirOf(d){var D=[[0,'north'],[45,'northeast'],[90,'east'],[135,'southeast'],[180,'south'],[225,'southwest'],[270,'west'],[315,'northwest']],b=D[0],g=999;
+ D.forEach(function(x){var k=Math.min(Math.abs(d-x[0]),360-Math.abs(d-x[0]));if(k<g){g=k;b=x}});return b[1]}
+var V=[],LOGO='',cur=0,playing=false,t0=0,raf=0,DUR=3000,imgs=[],rot=0;
+function credit(text){var c=$('credit');c.textContent='';var s=el('span','nm');if(LOGO)s.innerHTML=LOGO;c.appendChild(s);c.appendChild(el('span','',text))}
+function show(i){cur=((i%V.length)+V.length)%V.length;var v=V[cur];
+ imgs.forEach(function(im,k){im.classList.toggle('on',k===cur)});
+ $('lab').textContent=v.label;credit(v.credit);
+ var nd=$('ndl'),dot=$('dot');
+ if(v.nadir){nd.style.opacity='0';dot.setAttribute('opacity','1')}
+ else{nd.style.opacity='1';dot.setAttribute('opacity','0');
+  var d=v.heading,diff=((d-rot)%360+540)%360-180;rot+=diff;nd.style.transform='rotate('+rot+'deg)'}
+ $('bar').style.width=((cur+1)/V.length*100)+'%';t0=0;
+ Array.prototype.forEach.call($('vb').children,function(b,k){b.setAttribute('aria-pressed',k===cur?'true':'false')})}
+function tick(ts){if(!playing)return;if(!t0)t0=ts;var e=ts-t0;
+ $('bar').style.width=Math.min(100,((cur+Math.min(1,e/DUR))/V.length)*100)+'%';
+ if(e>=DUR)show(cur+1);raf=requestAnimationFrame(tick)}
+function play(){if(playing)return;playing=true;t0=0;$('play').textContent='\u275a\u275a Pause';raf=requestAnimationFrame(tick)}
+function pause(){playing=false;cancelAnimationFrame(raf);$('play').textContent='\u25b6 Play'}
+$('play').onclick=function(){playing?pause():play()};
+/* compass: click = next view; mouse drag on the ring = turn to that direction (centre = overhead) */
+var cm=$('cmp'),drag=null;
+function pick(e){var r=cm.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+ if(Math.sqrt(dx*dx+dy*dy)<r.width*.16){for(var k=0;k<V.length;k++)if(V[k].nadir)return k}
+ var a=(Math.atan2(dx,-dy)*180/Math.PI+360)%360,best=-1,g=999;
+ V.forEach(function(v,k){if(v.nadir)return;var d=Math.min(Math.abs(a-v.heading),360-Math.abs(a-v.heading));if(d<g){g=d;best=k}});return best}
+cm.addEventListener('pointerdown',function(e){drag={x:e.clientX,y:e.clientY,moved:false,mouse:e.pointerType==='mouse'};cm.setPointerCapture(e.pointerId)});
+cm.addEventListener('pointermove',function(e){if(!drag||!drag.mouse)return;
+ if(!drag.moved&&Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)>4){drag.moved=true;cm.classList.add('drag')}
+ if(drag.moved){pause();var k=pick(e);if(k>=0&&k!==cur)show(k)}});
+function end(e){if(!drag)return;var was=drag.moved;drag=null;cm.classList.remove('drag');if(!was&&e.type==='pointerup')show(cur+1);pause()}
+cm.addEventListener('pointerup',end);cm.addEventListener('pointercancel',end);
+cm.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();show(cur+1);pause()}});
+Promise.all([fetch('media/obliques/obliques.json').then(function(r){return r.json()}),fetch('vendor/nearmap-logo.svg').then(function(r){return r.text()}).catch(function(){return ''})])
+.then(function(r){LOGO=r[1];
+ V=[{label:'Overhead view',src:'media/aerial/overhead.jpg',nadir:true,credit:CREDIT_AERIAL,alt:'Overhead aerial view'}].concat(r[0].views.map(function(v){return {label:NAMES[dirOf(v.heading_deg)]+' view',src:'media/obliques/'+v.file.replace('.png','.jpg'),heading:v.heading_deg,credit:NOTICE,alt:'Aerial view looking '+NAMES[dirOf(v.heading_deg)].toLowerCase()}}));
+ var vb=$('vb'),SHORT=['Overhead','N','E','S','W'];
+ V.forEach(function(v,k){var b=el('button','',SHORT[k]);b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',v.label);b.onclick=function(){pause();show(k)};vb.appendChild(b)});
+ var fr=$('frame');V.forEach(function(v){var im=el('img','layer');im.src=v.src;im.alt=v.alt;fr.appendChild(im);imgs.push(im)});
+ show(0);play()})
+.catch(function(){document.querySelector('main').textContent='This view could not load its images.'});
+})();
+</script>
+</body></html>
