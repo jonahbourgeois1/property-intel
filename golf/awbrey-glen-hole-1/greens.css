@@ -19,6 +19,12 @@ body[data-tab=greens] #viewport>:not(#view,#greenStage){display:none!important}
 #flights button[aria-pressed=true]{border-color:var(--lime);background:#c0f37c12}
 #flights button[aria-pressed=true] small{color:var(--lime)}
 #greenPanel #greenNote{font-size:13px}
+#greenFocus{color:var(--lime)}
+@media(max-height:710px) and (min-width:801px){
+  #flights img{height:38px;width:58px}
+  #flights button{padding:5px}
+  #flights{gap:5px}
+}
 @media(max-width:910px){
   #tabs button{padding:9px 6px;font-size:12px}
 }
@@ -36,5 +42,6 @@ body[data-tab=greens] #viewport>:not(#view,#greenStage){display:none!important}
 @media(max-width:360px){
   #tabs{display:grid;grid-template-columns:repeat(3,1fr)}
   #tabs button{font-size:12px}
-  #greenTools button{padding:8px 5px}
+  #greenTools button{padding:8px 4px}
+  #greenViews{padding-right:1px}
 }

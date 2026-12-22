@@ -1,19 +1,22 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {frames} from './greens/frames.mjs';
 
 const $=id=>document.getElementById(id);
-// Targets and framing distances are local to each reconstruction, never Hole 1 coordinates.
+// Framing uses the local axes of each product, never Hole 1 coordinates.
 const flights={
   7:[
-    {id:'7-both',name:'Two-way · 70 ft',mapped:true,target:[0,1.6,1],distance:46},
-    {id:'7-pass',name:'One-way · 100 ft',target:[9,2,32],distance:21},
-    {id:'7-turn',name:'Orbit · 125 ft'},
-    {id:'7-low',name:'One-way · 50 ft'}
+    {id:'7-full',name:'Full hole',full:true,detail:'5 videos · Tee to green'},
+    {id:'7-both',name:'Two-way · 70 ft',detail:'Green · Two passes'},
+    {id:'7-pass',name:'One-way · 100 ft',detail:'Green · Approach'},
+    {id:'7-turn',name:'Orbit · 125 ft',detail:'Green · Overhead'},
+    {id:'7-low',name:'One-way · 50 ft',detail:'Green · Low pass'}
   ],
   8:[
-    {id:'8-orbit',name:'Orbit · 125 ft',mapped:true,target:[4,.7,8],distance:65},
-    {id:'8-pass',name:'One-way · 50 ft',target:[-9.5,-.3,15],distance:21}
+    {id:'8-full',name:'Full hole',full:true,detail:'3 videos · Tee to green'},
+    {id:'8-orbit',name:'Orbit · 125 ft',detail:'Green · Overhead'},
+    {id:'8-pass',name:'One-way · 50 ft',detail:'Green · Low pass'}
   ]
 };
 
@@ -46,7 +49,8 @@ export function greenFlights(renderer) {
   const scene=new T.Scene();
   const orbit=new OrbitControls(camera,$('greenSurface'));
   const loader=new GLTFLoader();
-  let active=false,hole=8,flight=flights[hole][0],model=true,request=0;
+  const toolIds=['greenFocus','greenReset','greenIn','greenOut'];
+  let active=false,hole=8,flight=flights[hole][0],model=true,request=0,focused=false;
   orbit.enabled=false;
 
   function draw() {
@@ -57,19 +61,38 @@ export function greenFlights(renderer) {
   }
   orbit.addEventListener('change',draw);
 
-  function reset() {
+  function reset(focus=false) {
     if (!scene.children.length) return;
     const aspect=stage.clientWidth/stage.clientHeight;
-    const distance=model?flight.distance*Math.max(1,1.18/aspect)
-      :64*Math.max(1,scene.children[0].geometry.parameters.width/(40*aspect));
-    orbit.minDistance=distance/22;
-    orbit.maxDistance=Math.max(230,distance*2);
+    const {width,height,green}=frames[flight.id];
+    const planeScale=40/height;
+    const close=flight.full && focus;
+    focused=close;
+    const orbitDetail=flight.id==='8-orbit' && model;
+    const span=close?58:orbitDetail?46:height;
+    const framing=flight.full && !close && aspect>=1.3 ? (hole===7?1.12:1.30) : 1.47;
+    const distance=model?Math.max(span,(close?58:orbitDetail?55:width)/aspect)*framing
+      :1.58*planeScale*Math.max(span,(close?58:width)/aspect);
+    orbit.minDistance=model?2:.65;
+    orbit.maxDistance=model?1000:300;
     orbit.enableRotate=model;
     orbit.maxPolarAngle=model?Math.PI*.49:Math.PI/2;
     orbit.mouseButtons.LEFT=model?T.MOUSE.ROTATE:T.MOUSE.PAN;
     orbit.touches.ONE=model?T.TOUCH.ROTATE:T.TOUCH.PAN;
-    orbit.target.set(...(model?flight.target:[0,0,0]));
-    const direction=model?new T.Vector3(.18,1,flight.id==='8-pass'?.42:.75).normalize():new T.Vector3(0,0,1);
+    orbit.target.set(0,0,0);
+    if (orbitDetail) orbit.target.set(4,.7,8);
+    if (close) {
+      if (model) orbit.target.set(...green);
+      else orbit.target.set(green[0]*planeScale,-green[2]*planeScale,0);
+    }
+    const direction=new T.Vector3(0,0,1);
+    if (model) {
+      if (flight.full && !close) {
+        const angle=(hole===7?Math.PI:-Math.PI*.75)+(aspect>1.15?1.05:.1);
+        direction.set(Math.sin(angle),1.4,Math.cos(angle));
+      } else direction.set(.17,1,.78);
+      direction.normalize();
+    }
     camera.position.copy(orbit.target).addScaledVector(direction,distance);
     orbit.update();
     draw();
@@ -78,66 +101,63 @@ export function greenFlights(renderer) {
     camera.position.lerp(orbit.target,1-factor);
     orbit.update();
   }
-  $('greenReset').onclick=reset;
+  $('greenReset').onclick=()=>reset();
+  $('greenFocus').onclick=()=>reset(true);
   $('greenIn').onclick=()=>zoom(.75);
   $('greenOut').onclick=()=>zoom(1/.75);
-  $('greenModel').onclick=()=>show(true);
-  $('greenImage').onclick=()=>show(false);
+  $('greenModel').onclick=()=>show(true,false,focused);
+  $('greenImage').onclick=()=>show(false,false,focused);
 
   function clear() {
     orbit.enabled=false;
     delete stage.dataset.loaded;
     if (scene.children.length) release(scene.children[0]);
-    for (const id of ['greenReset','greenIn','greenOut']) $(id).disabled=true;
+    for (const id of toolIds) $(id).disabled=true;
     draw();
   }
-  async function show(useModel,fallback=false) {
+  async function show(useModel,fallback=false,focus=false) {
     const token=++request;
     clear();
-    model=useModel && !!flight.target;
-    const {id,mapped,target,name}=flight;
-    $('view').setAttribute('aria-label',`Hole ${hole} green, ${name}, ${model?'3D model':'image'}`);
-    $('greenViews').hidden=!target;
+    model=useModel;
+    const {id,full,name}=flight;
+    $('view').setAttribute('aria-label',`Hole ${hole}, ${name}, ${model?'3D model':'orthophoto'}`);
+    $('greenFocus').hidden=!full;
     $('greenModel').setAttribute('aria-pressed',String(model));
     $('greenImage').setAttribute('aria-pressed',String(!model));
-    $('greenImage').textContent=mapped?'Overhead':'Preview';
     $('greenHint').textContent=model?'Drag to orbit · Right-drag to pan · Scroll to zoom':'Drag to pan · Scroll to zoom';
-    $('greenNote').textContent=(fallback?'Model unavailable. Showing the image instead. ':'')+
-      (mapped?(hole===7?'Gaps near the bunker and edges. ':'')+'GPS mapped. Not survey grade.'
-        :target?'Visual preview only. No GPS or scale. Edges may be distorted.'
-        :'Stitched video frames only. No scale or 3D model.');
+    $('greenNote').textContent=(fallback?'3D unavailable. Showing the ortho. ':'')+frames[id].note;
     for (const b of $('flights').children) b.setAttribute('aria-pressed',String(b.dataset.flight===id));
     $('greenStatus').textContent=model?'Loading 3D model…':'Loading image…';
     try {
-      const object=model?(await loader.loadAsync(`greens/${id}.glb`)).scene:await imagePlane(`greens/${id}.webp`);
+      const object=model?(await loader.loadAsync(`greens/${id}.glb?v=2.4`)).scene:await imagePlane(`greens/${id}.webp?v=2.4`);
       if (token!==request) return release(object);
       scene.add(object);
-      reset();
+      reset(focus);
       orbit.enabled=true;
-      for (const key of ['greenReset','greenIn','greenOut']) $(key).disabled=false;
+      for (const key of toolIds) $(key).disabled=false;
       $('greenStatus').textContent='';
       stage.dataset.loaded=`${id}-${model?'model':'image'}`;
     } catch {
       if (token!==request) return;
-      if (model) return show(false,true);
+      if (model) return show(false,true,focus);
       $('greenStatus').textContent='Image unavailable. Select the flight to retry.';
     }
   }
   function list() {
     badge.textContent=`Hole ${hole}`;
-    document.title=`Awbrey Glen · Hole ${hole} green · VYANET Golf Mapping`;
+    document.title=`Awbrey Glen · Hole ${hole} · VYANET Golf Mapping`;
     for (const b of $('greenHoles').children) b.setAttribute('aria-pressed',String(+b.dataset.hole===hole));
     $('flights').replaceChildren(...flights[hole].map(item=>{
       const button=document.createElement('button'),img=new Image();
       const label=document.createElement('span'),kind=document.createElement('small');
       button.dataset.flight=item.id;
-      img.src=`greens/${item.id}-thumb.webp`;
+      img.src=`greens/${item.id}-thumb.webp?v=2.4`;
       img.alt='';
       label.textContent=item.name;
-      kind.textContent=item.mapped?'Mapped 3D':item.target?'Unscaled 3D':'2D mosaic';
+      kind.textContent=item.detail;
       label.append(kind);
       button.append(img,label);
-      button.onclick=()=>{flight=item;show(true);};
+      button.onclick=()=>{flight=item;show(model);};
       return button;
     }));
   }
@@ -146,7 +166,7 @@ export function greenFlights(renderer) {
     hole=+b.dataset.hole;
     flight=flights[hole][0];
     list();
-    show(true);
+    show(model);
   };
   function setActive(value) {
     if (active===value) return;

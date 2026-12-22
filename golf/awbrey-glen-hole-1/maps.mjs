@@ -187,7 +187,7 @@ export function createMaps({info,data,bounds,ground,heights,sample,ctx,project,l
     $('irrigation').hidden=!irrigation||key==='toro';
     $('browse').open=$('options').open=false;
     $('findForm').hidden=$('browse').hidden=$('options').hidden=key==='night';
-    $('headingMap').textContent=course?'Course map':key==='greens'?'Green flights':button.textContent;
+    $('headingMap').textContent=course?'Course map':key==='greens'?'Hole maps':button.textContent;
     $('about').hidden=key==='greens';
     $('about').textContent=descriptions[key]||'';
     $('drape').hidden=!color && key!=='photo';

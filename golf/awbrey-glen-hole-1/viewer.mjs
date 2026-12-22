@@ -3,10 +3,10 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {field, roll} from './physics.mjs';
 import {buildTerrain, loadMesh} from './terrain.mjs';
 import {colors, surfaceAt} from './surfaces.mjs';
-import {createMaps} from './maps.mjs?v=2.3';
-import {greenFlights} from './greens.mjs';
+import {createMaps} from './maps.mjs?v=2.4';
+import {greenFlights} from './greens.mjs?v=2.4';
 
-const BUILD = 'v2.3';
+const BUILD = 'v2.4';
 const $ = id => document.getElementById(id);
 const presets = [
   {x:81,z:104,heading:10,speed:9},
