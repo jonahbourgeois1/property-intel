@@ -3,9 +3,10 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {field, roll} from './physics.mjs';
 import {buildTerrain, loadMesh} from './terrain.mjs';
 import {colors, surfaceAt} from './surfaces.mjs';
-import {createMaps} from './maps.mjs';
+import {createMaps} from './maps.mjs?v=2.3';
+import {greenFlights} from './greens.mjs';
 
-const BUILD = 'v2.2';
+const BUILD = 'v2.3';
 const $ = id => document.getElementById(id);
 const presets = [
   {x:81,z:104,heading:10,speed:9},
@@ -43,6 +44,7 @@ async function main() {
   const sample = field(info,heights);
   const scene = new T.Scene();
   const renderer = new T.WebGLRenderer({canvas:$('view'),alpha:true,antialias:true});
+  const greens = greenFlights(renderer);
   const camera = new T.PerspectiveCamera(43,1,.12,3000);
   const controls = new OrbitControls(camera,$('view'));
   controls.minDistance = 4;
@@ -69,6 +71,7 @@ async function main() {
   let topDown;
   function drawScene() {
     if (!w) return;
+    if (greens.active) return greens.draw();
     const overhead=controls.getPolarAngle()<.01;
     if (topDown!==overhead) {
       topDown=overhead;
@@ -401,7 +404,13 @@ async function main() {
     focus();
   }
   $('reset').onclick=$('preset').onchange=reset;
-  function switchView(isRoll) {
+  let deferredMesh=false;
+  function switchView(isRoll,isGreens) {
+    greens.setActive(isGreens);
+    if (!isGreens && deferredMesh) {
+      deferredMesh=false;
+      selectLayer();
+    }
     if (inLab===isRoll) return;
     tool();
     if (playing) $('play').click();
@@ -420,7 +429,8 @@ async function main() {
   reset();
   maps.start();
   new ResizeObserver(resize).observe($('viewport'));
-  await selectLayer();
+  deferredMesh=greens.active;
+  if (!deferredMesh) await selectLayer();
   document.body.dataset.ready='true';
 }
 main().catch(err=>{

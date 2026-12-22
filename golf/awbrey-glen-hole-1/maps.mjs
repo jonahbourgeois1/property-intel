@@ -171,12 +171,11 @@ export function createMaps({info,data,bounds,ground,heights,sample,ctx,project,l
     const page=pages.get(key);
     const button=$('tabs').querySelector(`[data-page="${page}"]`);
     if (!button) return;
-    const fromLab=tab==='roll';
     const course=page==='mesh',irrigation=page==='ids';
     animate(false);
     tab=key;
     document.body.dataset.tab=key;
-    $('area').hidden=key==='services'||key==='toro'||key==='roll';
+    $('area').hidden=['services','toro','roll','greens'].includes(key);
     $('courseMenu').hidden=!course;
     $('irrigationMenu').hidden=!irrigation;
     if(course) $('courseView').value=key;
@@ -188,7 +187,8 @@ export function createMaps({info,data,bounds,ground,heights,sample,ctx,project,l
     $('irrigation').hidden=!irrigation||key==='toro';
     $('browse').open=$('options').open=false;
     $('findForm').hidden=$('browse').hidden=$('options').hidden=key==='night';
-    $('headingMap').textContent=course?'Course map':button.textContent;
+    $('headingMap').textContent=course?'Course map':key==='greens'?'Green flights':button.textContent;
+    $('about').hidden=key==='greens';
     $('about').textContent=descriptions[key]||'';
     $('drape').hidden=!color && key!=='photo';
     $('ramp').hidden=!color;
@@ -213,7 +213,7 @@ export function createMaps({info,data,bounds,ground,heights,sample,ctx,project,l
       list();
     }
     ops.enter(key);
-    if (lab!==fromLab) switchView(lab);
+    switchView(lab,key==='greens');
     $('panel').scrollTop=0;
     toggles();
     drawScene();

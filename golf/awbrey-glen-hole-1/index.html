@@ -6,14 +6,16 @@
   <title>Awbrey Glen Hole 1 · VYANET Golf Mapping</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./services.css">
+  <link rel="stylesheet" href="./greens.css">
   <script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
 </head>
 <body data-tab="mesh">
   <header>
     <img id="brand" src="services/brand.png" alt="VYANET Golf Course Intelligence">
     <strong>Awbrey Glen</strong><b class="hole">Hole 1</b><span class="version" id="version"></span>
-    <nav id="tabs" aria-label="Hole 1 views">
+    <nav id="tabs" aria-label="Awbrey Glen views">
       <button data-page="mesh" aria-pressed="true">Course</button>
+      <button data-page="greens">Greens</button>
       <button data-page="ids">Irrigation</button>
       <button data-page="work">Work log</button>
       <button data-page="roll">Roll Lab</button>
@@ -49,6 +51,19 @@
         <button id="clearMeasure">Clear</button><button id="endMeasure">Done</button>
       </div>
       <div class="hint">Drag to orbit &nbsp; · &nbsp; Right-drag to pan &nbsp; · &nbsp; Scroll to zoom</div>
+      <section id="greenStage" hidden aria-label="Green inspection">
+        <div id="greenSurface"></div>
+        <div id="greenTools" class="glass">
+          <div class="switches" id="greenViews">
+            <button id="greenModel">3D model</button><button id="greenImage">Overhead</button>
+          </div>
+          <button id="greenOut" aria-label="Zoom out">−</button>
+          <button id="greenIn" aria-label="Zoom in">+</button>
+          <button id="greenReset">Reset view</button>
+        </div>
+        <div id="greenStatus" role="status"></div>
+        <div class="hint" id="greenHint"></div>
+      </section>
     </div>
     <aside class="glass maps" id="panel">
       <h1 id="headingMap">Course map</h1>
@@ -71,6 +86,13 @@
         </select>
       </label>
       <p id="about"></p>
+      <section id="greenPanel" class="stack" hidden>
+        <div class="switches" id="greenHoles" role="group" aria-label="Choose a green">
+          <button data-hole="7">Hole 7</button><button data-hole="8">Hole 8</button>
+        </div>
+        <div id="flights" role="group" aria-label="Drone flights"></div>
+        <p id="greenNote" aria-live="polite"></p>
+      </section>
       <section id="guide" class="stack" hidden>
         <button class="tier" data-go="topo"><b>1. Course Map</b>Measure distances and see slopes.</button>
         <button class="tier" data-go="ids"><b>2. Irrigation Map</b>Locate sprinklers and check coverage.</button>
@@ -249,6 +271,6 @@
     <img id="still" alt="" hidden>
     <div class="actions" id="paging"><button id="previous">← Previous</button><button id="next">Next →</button></div>
   </dialog>
-  <script type="module" src="viewer.mjs"></script>
+  <script type="module" src="viewer.mjs?v=2.3"></script>
 </body>
 </html>
