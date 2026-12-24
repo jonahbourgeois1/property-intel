@@ -4,10 +4,11 @@ import {field, roll} from './physics.mjs';
 import {buildTerrain, loadMesh} from './terrain.mjs';
 import {colors, regions, surfaceAt} from './surfaces.mjs';
 import {gap, suggestShot} from './putt.mjs';
+import {greenLines, projectGrid} from './green-grid.mjs?v=2.6.1';
 import {createMaps} from './maps.mjs?v=2.4';
 import {greenFlights} from './greens.mjs?v=2.4';
 
-const BUILD = 'v2.5.1';
+const BUILD = 'v2.6.1';
 const $ = id => document.getElementById(id);
 const presets = [
   {x:81,z:104}, {x:91,z:76}, {x:84,z:252}, {x:84,z:374}, {x:88,z:90}
@@ -42,6 +43,8 @@ async function main() {
   const homeFlag=sample(89,65);
   const green=regions.find(r=>r.surface==='Green' && r.north<=homeFlag.z && r.south>=homeFlag.z);
   const outline=[...green.points,green.points[0]].map(([x,z])=>sample(x,z));
+  const gridButton=$('greenGrid');
+  let gridLines,gridPaths,gridEnabled=false,gridChosen=false;
   const marker=$('flagMarker');
   let flag=homeFlag, flagDrag=null, automatic=true;
   const scene = new T.Scene();
@@ -81,6 +84,7 @@ async function main() {
       $('top').setAttribute('aria-pressed',String(overhead));
     }
     renderer.render(scene,camera);
+    gridPaths=null; // Reproject after camera/terrain changes, not every playback frame.
     mark('center',controls.target);
     if (inLab && result) overlay();
     else maps?.draw();
@@ -149,6 +153,7 @@ async function main() {
     for(let i=-14;i<=14;i++) for(let j=-12;j<=12;j++) {
       const p = sample(x0+i*step,z0+j*step);
       if (!p || Math.hypot(p.dx,p.dz)<.003) continue;
+      if (gridEnabled && onPuttingGreen(p)) continue;
       const a=project(p), b=project({...p,x:p.x-p.dx,z:p.z-p.dz,y:p.y-p.dx**2-p.dz**2});
       if (!a || !b) continue;
       const t=Math.atan2(b[1]-a[1],b[0]-a[0]), c=Math.cos(t), s=Math.sin(t);
@@ -180,15 +185,49 @@ async function main() {
       marker.style.top=`${xy[1]}px`;
     }
   }
+  function setGrid(enabled) {
+    gridEnabled=enabled;
+    gridButton.setAttribute('aria-pressed',String(enabled));
+    $('gridKey').hidden=!enabled;
+  }
+  gridButton.onclick=()=>{
+    gridChosen=true;
+    setGrid(!gridEnabled);
+    overlay();
+  };
+  function drawGrid() {
+    gridLines??=greenLines(green,sample,info.cell);
+    gridPaths??=projectGrid(gridLines,project);
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.strokeStyle='#ffffff75';
+    ctx.lineWidth=1.1;
+    ctx.stroke(gridPaths.cross);
+    ctx.strokeStyle='#fff66cbf';
+    ctx.lineWidth=1.15;
+    ctx.stroke(gridPaths.fine);
+    ctx.strokeStyle='#ffef76e6';
+    ctx.lineWidth=1.9;
+    ctx.stroke(gridPaths.bold);
+    ctx.strokeStyle='#12241dc9';
+    ctx.lineWidth=3.6;
+    ctx.stroke(gridPaths.arrows);
+    ctx.strokeStyle='#ffffff';
+    ctx.lineWidth=1.7;
+    ctx.stroke(gridPaths.arrows);
+    ctx.restore();
+  }
   function overlay() {
     ctx.clearRect(0,0,w,h);
     ctx.lineCap='round';
     ctx.lineJoin='round';
+    const settingFlag=mode==='flag' || flagDrag?.moving;
+    if (gridEnabled) drawGrid();
     if ($('layer').value==='grade') arrows();
     if (!flagDrag?.moving) positionFlag(project(flag,0));
-    if (mode==='flag' || flagDrag?.moving) pathLine(outline,lime,[6,4],2);
+    if (settingFlag) pathLine(outline,lime,[6,4],2);
     const path=result.path, end=path.at(-1);
-    pathLine(path,lime,[7,6]);
+    if (!settingFlag) pathLine(path,lime,[7,6]);
     const i = path.findLastIndex(p=>p.time<=elapsed);
     const a=path[i], b=path[i+1];
     const t=b ? (elapsed-a.time)/(b.time-a.time) : 0;
@@ -205,8 +244,10 @@ async function main() {
       Array.from($('route').children).forEach((tag,k)=>tag.setAttribute('aria-current',String(k===segment)));
     }
     if (elapsed>0) pathLine([...path.slice(0,i+1),ball],lime);
-    for (const change of result.transitions.slice(1)) circle(change,4,colors[change.surface],'#182419');
-    circle(end,6,colors[end.surface],'#182419');
+    if (!settingFlag) {
+      for (const change of result.transitions.slice(1)) circle(change,4,colors[change.surface],'#182419');
+      circle(end,6,colors[end.surface],'#182419');
+    }
     circle(start,13,'#101d1933','#ffffffbb');
     ctx.shadowColor='#0009';
     ctx.shadowBlur=5;
@@ -293,6 +334,7 @@ async function main() {
   function chooseTool(id) {
     if (mode===id) return tool();
     stop();
+    if (id==='flag' && !gridChosen) setGrid(true);
     tool(id);
     if (id==='flag') look(sample(89,69),46*Math.max(1,h/w,410/h),true);
   }
@@ -325,10 +367,13 @@ async function main() {
     const hit=ray.intersectObject(ground)[0]?.point;
     return hit && sample(hit.x,hit.z);
   }
-  function placeFlag(p) {
+  function onPuttingGreen(p) {
     // The export includes a second green on the adjoining hole.
-    if (!p || p.z<green.north || p.z>green.south || p.x<green.left || p.x>green.right ||
-        surfaceAt(p.x,p.z)!=='Green') {
+    return p && p.z>=green.north && p.z<=green.south && p.x>=green.left && p.x<=green.right &&
+      surfaceAt(p.x,p.z)==='Green';
+  }
+  function placeFlag(p) {
+    if (!onPuttingGreen(p)) {
       overlay();
       return notify('Place the flag on the Hole 1 green');
     }
@@ -362,6 +407,7 @@ async function main() {
         if (Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4) return;
         drag.moving=true;
         marker.classList.add('dragging');
+        if (!gridChosen) setGrid(true);
         stop();
         overlay();
       }
@@ -495,6 +541,8 @@ async function main() {
   }
   function reset() {
     flag=homeFlag;
+    gridChosen=false;
+    setGrid(false);
     $('preset').selectedIndex=1;
     $('stimp').value=10;
     selectStart();

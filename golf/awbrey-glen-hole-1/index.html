@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Awbrey Glen Hole 1 · VYANET Golf Mapping</title>
-  <link rel="stylesheet" href="./style.css?v=2.5.1">
+  <link rel="stylesheet" href="./style.css?v=2.6.1">
   <link rel="stylesheet" href="./services.css">
   <link rel="stylesheet" href="./greens.css?v=2.4">
   <script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
@@ -38,6 +38,10 @@
         <button id="focus" class="lab" title="Frame the simulated roll">Focus ball</button>
         <button id="top" aria-pressed="false">Top down</button>
         <button id="overview" class="lab">Full hole</button>
+        <button id="greenGrid" class="lab" aria-pressed="false" title="5 cm elevation contours, bold every 10 cm. Arrows follow the slope downhill.">
+          <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 7C7 7 7 1 17 2M1 12C8 12 8 5 17 7M1 17C9 17 9 10 17 12"/></svg>
+          Slope grid
+        </button>
       </div>
       <div class="map glass">
         <b>N ↑</b>
@@ -232,6 +236,7 @@
         </button>
       </div>
       <p id="help" aria-live="polite">Drag the flag onto the green, then tap to place the ball.</p>
+      <p id="gridKey" hidden>5 cm contours · Arrows point downhill</p>
       <div class="flagStats">
         <div>To flag<output id="toFlag"></output></div>
         <div>Predicted miss<output id="miss"></output></div>
@@ -298,6 +303,6 @@
     <img id="still" alt="" hidden>
     <div class="actions" id="paging"><button id="previous">← Previous</button><button id="next">Next →</button></div>
   </dialog>
-  <script type="module" src="viewer.mjs?v=2.5.1"></script>
+  <script type="module" src="viewer.mjs?v=2.6.1"></script>
 </body>
 </html>
