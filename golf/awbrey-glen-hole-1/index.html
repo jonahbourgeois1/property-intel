@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Awbrey Glen Hole 1 · VYANET Golf Mapping</title>
-  <link rel="stylesheet" href="./style.css?v=2.5">
+  <link rel="stylesheet" href="./style.css?v=2.5.1">
   <link rel="stylesheet" href="./services.css">
   <link rel="stylesheet" href="./greens.css?v=2.4">
   <script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
@@ -247,7 +247,16 @@
       <input id="speed" type="range" min="0.1" max="15" step="0.01" value="9">
       <div id="green" hidden>
         <label for="stimp">Green speed <output id="feet"></output></label>
-        <input id="stimp" type="range" min="6" max="15" step=".5" value="10">
+        <input id="stimp" type="range" min="6" max="15" step=".5" value="10" aria-describedby="stimpGuide">
+        <div id="stimpGuide">
+          <strong>Stimpmeter examples</strong>
+          <dl>
+            <div data-min="8" data-max="10"><dt>Everyday play</dt><dd>8–10 ft</dd></div>
+            <div data-min="10" data-max="11"><dt>Club championship</dt><dd>10–11 ft</dd></div>
+            <div data-min="10.5" data-max="12"><dt>PGA Tour</dt><dd>10.5–12 ft</dd></div>
+            <div data-min="13" data-max="14"><dt>Fast major setups</dt><dd>13–14 ft</dd></div>
+          </dl>
+        </div>
       </div>
       <div class="pair">Ball surface <output id="surface"></output></div>
       <div id="route" aria-label="Predicted surface sequence"></div>
@@ -289,6 +298,6 @@
     <img id="still" alt="" hidden>
     <div class="actions" id="paging"><button id="previous">← Previous</button><button id="next">Next →</button></div>
   </dialog>
-  <script type="module" src="viewer.mjs?v=2.5"></script>
+  <script type="module" src="viewer.mjs?v=2.5.1"></script>
 </body>
 </html>

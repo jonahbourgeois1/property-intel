@@ -7,7 +7,7 @@ import {gap, suggestShot} from './putt.mjs';
 import {createMaps} from './maps.mjs?v=2.4';
 import {greenFlights} from './greens.mjs?v=2.4';
 
-const BUILD = 'v2.5';
+const BUILD = 'v2.5.1';
 const $ = id => document.getElementById(id);
 const presets = [
   {x:81,z:104}, {x:91,z:76}, {x:84,z:252}, {x:84,z:374}, {x:88,z:90}
@@ -232,6 +232,10 @@ async function main() {
     $('autoAim').setAttribute('aria-pressed',String(automatic));
     const heading=+$('heading').value, speed=+$('speed').value;
     $('feet').textContent=`${stimp} ft`;
+    $('stimp').setAttribute('aria-valuetext',`${stimp} feet`);
+    for (const row of $('stimpGuide').querySelectorAll('[data-min]')) {
+      row.classList.toggle('matches',stimp>=Number(row.dataset.min) && stimp<=Number(row.dataset.max));
+    }
     $('bearing').textContent=`${heading}° ${['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8]}`;
     $('velocity').textContent=`${speed.toFixed(2)} m/s`;
     result=roll(sample,start,{heading,speed,stimp});
