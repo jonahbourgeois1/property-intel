@@ -2,18 +2,15 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {field, roll} from './physics.mjs';
 import {buildTerrain, loadMesh} from './terrain.mjs';
-import {colors, surfaceAt} from './surfaces.mjs';
+import {colors, regions, surfaceAt} from './surfaces.mjs';
+import {gap, suggestShot} from './putt.mjs';
 import {createMaps} from './maps.mjs?v=2.4';
 import {greenFlights} from './greens.mjs?v=2.4';
 
-const BUILD = 'v2.4';
+const BUILD = 'v2.5';
 const $ = id => document.getElementById(id);
 const presets = [
-  {x:81,z:104,heading:10,speed:9},
-  {x:91,z:76,heading:350,speed:2.9},
-  {x:84,z:252,heading:355,speed:8},
-  {x:84,z:374,heading:3,speed:8},
-  {x:88,z:90,heading:45,speed:7}
+  {x:81,z:104}, {x:91,z:76}, {x:84,z:252}, {x:84,z:374}, {x:88,z:90}
 ];
 function swatch(surface) {
   const tag=document.createElement('span');
@@ -42,6 +39,11 @@ async function main() {
   const [info, buffer, data, bounds] = await Promise.all([fetchLocal('course.json','json'),fetchLocal('heights.bin','arrayBuffer'),fetchLocal('hole1/map.json','json'),fetchLocal('services/bounds.json','json')]);
   const heights=new Float32Array(buffer);
   const sample = field(info,heights);
+  const homeFlag=sample(89,65);
+  const green=regions.find(r=>r.surface==='Green' && r.north<=homeFlag.z && r.south>=homeFlag.z);
+  const outline=[...green.points,green.points[0]].map(([x,z])=>sample(x,z));
+  const marker=$('flagMarker');
+  let flag=homeFlag, flagDrag=null, automatic=true;
   const scene = new T.Scene();
   const renderer = new T.WebGLRenderer({canvas:$('view'),alpha:true,antialias:true});
   const greens = greenFlights(renderer);
@@ -58,8 +60,8 @@ async function main() {
   let maps, inLab=false, labLayer='mesh';
   let start, result, mode, elapsed=0, playing=false, last=null, frame=0;
   const point = new T.Vector3();
-  function project(p) {
-    point.set(p.x,p.y*scale+.055,p.z).project(camera);
+  function project(p,lift=.055) {
+    point.set(p.x,p.y*scale+lift,p.z).project(camera);
     if (point.z>1 || point.z< -1) return null;
     return [(1+point.x)*w/2,(1-point.y)*h/2];
   }
@@ -171,11 +173,20 @@ async function main() {
     });
     $('green').hidden=!result.transitions.some(p=>p.surface==='Green');
   }
+  function positionFlag(xy) {
+    marker.hidden=!xy || xy[0]<0 || xy[0]>w || xy[1]<0 || xy[1]>h;
+    if (xy) {
+      marker.style.left=`${xy[0]}px`;
+      marker.style.top=`${xy[1]}px`;
+    }
+  }
   function overlay() {
     ctx.clearRect(0,0,w,h);
     ctx.lineCap='round';
     ctx.lineJoin='round';
     if ($('layer').value==='grade') arrows();
+    if (!flagDrag?.moving) positionFlag(project(flag,0));
+    if (mode==='flag' || flagDrag?.moving) pathLine(outline,lime,[6,4],2);
     const path=result.path, end=path.at(-1);
     pathLine(path,lime,[7,6]);
     const i = path.findLastIndex(p=>p.time<=elapsed);
@@ -196,18 +207,6 @@ async function main() {
     if (elapsed>0) pathLine([...path.slice(0,i+1),ball],lime);
     for (const change of result.transitions.slice(1)) circle(change,4,colors[change.surface],'#182419');
     circle(end,6,colors[end.surface],'#182419');
-    const finish = project(end);
-    if (finish && result.distance>1) {
-      const [x,y]=finish;
-      ctx.fillStyle='#10201df2';
-      ctx.beginPath();
-      ctx.roundRect(x-38,y-40,76,26,8);
-      ctx.fill();
-      ctx.fillStyle=lime;
-      ctx.textAlign='center';
-      ctx.font='600 13px "Segoe UI", sans-serif';
-      ctx.fillText(yards(result.distance),x,y-22);
-    }
     circle(start,13,'#101d1933','#ffffffbb');
     ctx.shadowColor='#0009';
     ctx.shadowBlur=5;
@@ -221,14 +220,24 @@ async function main() {
     elapsed=0;
     $('play').textContent='▶  Roll ball';
   }
-  function predict() {
+  function predict(auto=automatic) {
     stop();
-    const heading=+$('heading').value, speed=+$('speed').value;
     const stimp=+$('stimp').value;
+    automatic=auto;
+    if (automatic) {
+      const shot=suggestShot(sample,start,flag,stimp);
+      $('heading').value=shot.heading;
+      $('speed').value=shot.speed;
+    }
+    $('autoAim').setAttribute('aria-pressed',String(automatic));
+    const heading=+$('heading').value, speed=+$('speed').value;
     $('feet').textContent=`${stimp} ft`;
     $('bearing').textContent=`${heading}° ${['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8]}`;
-    $('velocity').textContent=`${speed.toFixed(1)} m/s`;
+    $('velocity').textContent=`${speed.toFixed(2)} m/s`;
     result=roll(sample,start,{heading,speed,stimp});
+    const miss=gap(result.path.at(-1),flag);
+    $('toFlag').value=yards(gap(start,flag));
+    $('miss').value=miss<.9144 ? `${(miss/.0254).toFixed(1)} in` : yards(miss);
     showRoute();
     $('distance').textContent=yards(result.distance);
     $('delta').textContent=`${result.delta>=0?'+':''}${(result.delta/.3048).toFixed(1)} ft`;
@@ -270,15 +279,29 @@ async function main() {
     down=null;
     mode=value;
     $('view').classList.toggle('targeting',Boolean(mode));
-    for (const id of ['aim','place']) $(id).setAttribute('aria-pressed',String(id===mode));
-    $('help').textContent=mode==='aim' ? 'Click a target · Esc to cancel'
-      : mode==='place' ? 'Click to place the ball · Esc to cancel' : 'Drag to explore the course.';
+    for (const id of ['flag','aim','place']) $(id).setAttribute('aria-pressed',String(id===mode));
+    $('help').textContent=mode==='aim' ? 'Tap a point to set the launch direction.'
+      : mode==='flag' ? 'Tap inside the green outline or drag the flag.'
+      : mode==='place' ? 'Tap where the ball should start. Drag to move the camera.'
+      : 'Drag the flag on the green, then tap to place the ball.';
+    if (inLab && result) overlay();
   }
-  for (const id of ['place','aim']) $(id).onclick=()=>tool(mode===id ? null : id);
+  function chooseTool(id) {
+    if (mode===id) return tool();
+    stop();
+    tool(id);
+    if (id==='flag') look(sample(89,69),46*Math.max(1,h/w,410/h),true);
+  }
+  for (const id of ['place','aim']) $(id).onclick=()=>chooseTool(id);
   window.addEventListener('keydown',e=>{
-    if (mode && e.key==='Escape') tool();
+    if (inLab && e.key==='Escape') {
+      cancelFlagDrag();
+      tool();
+    }
   });
-  for (const id of ['speed','heading','stimp']) $(id).oninput=predict;
+  $('autoAim').onclick=()=>{tool();predict(true);};
+  for (const id of ['speed','heading']) $(id).oninput=()=>{tool();predict(false);};
+  $('stimp').oninput=()=>{tool();predict();};
   $('focus').onclick=()=>focus();
   $('top').onclick=()=>look({x:controls.target.x,y:controls.target.y/scale,z:controls.target.z},controls.getDistance(),controls.getPolarAngle()>=.01);
   $('overview').onclick=()=>maps.goSection(0);
@@ -293,9 +316,66 @@ async function main() {
   let dragging=false;
   function terrainPoint(e) {
     const rect=$('view').getBoundingClientRect();
+    if (e.clientX<rect.left || e.clientX>rect.right || e.clientY<rect.top || e.clientY>rect.bottom) return null;
     ray.setFromCamera({x:2*(e.clientX-rect.left)/w-1,y:1-2*(e.clientY-rect.top)/h},camera);
     const hit=ray.intersectObject(ground)[0]?.point;
     return hit && sample(hit.x,hit.z);
+  }
+  function placeFlag(p) {
+    // The export includes a second green on the adjoining hole.
+    if (!p || p.z<green.north || p.z>green.south || p.x<green.left || p.x>green.right ||
+        surfaceAt(p.x,p.z)!=='Green') {
+      overlay();
+      return notify('Place the flag on the Hole 1 green');
+    }
+    if (gap(start,p)<.1) return notify('Choose a spot away from the ball');
+    flag=p;
+    tool('place');
+    predict(true);
+  }
+  function cancelFlagDrag() {
+    if (!flagDrag) return;
+    const {source,pointerId}=flagDrag;
+    flagDrag=null;
+    marker.classList.remove('dragging');
+    if (source.hasPointerCapture(pointerId)) source.releasePointerCapture(pointerId);
+    if (inLab) overlay();
+  }
+  // Capture on the icon, not the terrain, so ordinary camera drags still orbit.
+  for (const source of [marker,$('flag')]) {
+    source.onpointerdown=e=>{
+      if (!e.isPrimary || e.button!==0 || flagDrag) return;
+      const rect=marker.getBoundingClientRect();
+      flagDrag={source,pointerId:e.pointerId,x:e.clientX,y:e.clientY,
+        dx:source===marker ? rect.left+13-e.clientX : 0,
+        dy:source===marker ? rect.top+50-e.clientY : 0};
+      source.setPointerCapture(e.pointerId);
+    };
+    source.onpointermove=e=>{
+      const drag=flagDrag;
+      if (!drag || e.pointerId!==drag.pointerId) return;
+      if (!drag.moving) {
+        if (Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4) return;
+        drag.moving=true;
+        marker.classList.add('dragging');
+        stop();
+        overlay();
+      }
+      const rect=$('view').getBoundingClientRect();
+      positionFlag([e.clientX+drag.dx-rect.left,e.clientY+drag.dy-rect.top]);
+    };
+    source.onpointerup=e=>{
+      if (!flagDrag || e.pointerId!==flagDrag.pointerId) return;
+      const {moving,dx,dy}=flagDrag;
+      cancelFlagDrag();
+      if (!moving) return chooseTool('flag');
+      const x=e.clientX+dx, y=e.clientY+dy;
+      const target=document.elementFromPoint(x,y);
+      const onMap=target===$('view') || marker.contains(target);
+      placeFlag(onMap && terrainPoint({clientX:x,clientY:y}));
+    };
+    source.onpointercancel=source.onlostpointercapture=cancelFlagDrag;
+    source.onclick=e=>{if (!e.detail) chooseTool('flag');};
   }
   $('view').addEventListener('pointerdown',e=>{
     if (dragging) return;
@@ -336,16 +416,20 @@ async function main() {
     if (!inLab) return maps.pick(e.clientX-rect.left,e.clientY-rect.top);
     if (!mode) return;
     const p=terrainPoint(e);
+    if (mode==='flag') return placeFlag(p);
     if (!p) return notify('Outside terrain coverage');
     if (mode==='place') {
       if (surfaceAt(p.x,p.z)==='Water') return notify('Place the ball on dry ground');
+      if (gap(p,flag)<.1) return notify('Place the ball away from the flag');
       start=p;
+      $('preset').selectedIndex=presets.length;
     } else {
       if (Math.hypot(p.x-start.x,p.z-start.z)<.1) return notify('Choose a point away from the ball');
       $('heading').value=(Math.round(Math.atan2(p.x-start.x,start.z-p.z)/degrees)+360)%360;
     }
+    const placed=mode==='place';
     tool();
-    predict();
+    predict(placed);
   });
   function applyLayer() {
     const layer=$('layer').value;
@@ -394,16 +478,25 @@ async function main() {
     applyLayer();
   }
   $('layer').onchange=()=>{labLayer=$('layer').value;selectLayer();};
-  function reset() {
+  function selectStart() {
     const settings=presets[$('preset').selectedIndex];
+    if (gap(settings,flag)<.1) {
+      $('preset').selectedIndex=presets.length;
+      return notify('Choose a start away from the flag');
+    }
     start=sample(settings.x,settings.z);
-    for (const id of ['heading','speed']) $(id).value=settings[id];
-    $('stimp').value=10;
     tool();
-    predict();
+    predict(true);
     focus();
   }
-  $('reset').onclick=$('preset').onchange=reset;
+  function reset() {
+    flag=homeFlag;
+    $('preset').selectedIndex=1;
+    $('stimp').value=10;
+    selectStart();
+  }
+  $('reset').onclick=reset;
+  $('preset').onchange=selectStart;
   let deferredMesh=false;
   function switchView(isRoll,isGreens) {
     greens.setActive(isGreens);
@@ -412,6 +505,7 @@ async function main() {
       selectLayer();
     }
     if (inLab===isRoll) return;
+    cancelFlagDrag();
     tool();
     if (playing) $('play').click();
     inLab=isRoll;

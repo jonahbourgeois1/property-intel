@@ -17,6 +17,21 @@ main{position:relative;height:calc(100dvh - 68px);isolation:isolate;--half:calc(
 #view:active{cursor:grabbing}
 #view.targeting{cursor:crosshair}
 #trace{pointer-events:none}
+#flagMarker{position:absolute;width:46px;height:56px;padding:0;border:0;background:none;transform:translate(-13px,-50px);cursor:grab;touch-action:none;filter:drop-shadow(0 2px 2px #0009)}
+#flagMarker svg{display:block;width:100%;pointer-events:none}
+#flagMarker:active,#flagMarker.dragging{cursor:grabbing}
+#flag{touch-action:none;user-select:none}
+#flag svg{stroke-linejoin:round}
+#ballPanel #help{min-height:36px;font-size:13px}
+.flagStats{display:flex;gap:18px;border-block:1px solid var(--line);padding:12px 0;margin:12px 0;color:var(--dim);font-size:12px}
+.flagStats div{flex:1}
+.flagStats output{display:block;font-size:18px;margin-top:3px}
+#ballPanel #play{margin:0 0 14px}
+.shotControls{display:flex;gap:6px}
+.shotControls button{flex:1;padding:7px 3px;font-size:12px}
+.shotControls [aria-pressed=true]{background:#a0e2b11c;border-color:#a0e2b16b;color:var(--lime)}
+#ballPanel label{margin:12px 0 6px}
+#ballPanel #preset{width:100%;font-size:13px}
 .glass{border:1px solid #e2ffea26;border-radius:16px;box-shadow:0 8px 36px #0003;background:#101d19f5}
 aside{margin:18px;width:var(--side);padding:20px;max-height:calc(100% - 36px);overflow:auto;scrollbar-width:thin}
 .title,label,.pair{justify-content:space-between}

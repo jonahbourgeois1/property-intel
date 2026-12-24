@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Awbrey Glen Hole 1 · VYANET Golf Mapping</title>
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=2.5">
   <link rel="stylesheet" href="./services.css">
   <link rel="stylesheet" href="./greens.css?v=2.4">
   <script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
@@ -26,6 +26,14 @@
     <div id="viewport">
       <canvas id="view" aria-label="Awbrey Glen Hole 1. Drag to orbit, right-drag to pan, scroll to zoom."></canvas>
       <canvas id="trace"></canvas>
+      <button class="lab" id="flagMarker" aria-label="Move flag on green" aria-describedby="help" title="Drag to move the flag" hidden>
+        <svg viewBox="0 0 46 56" aria-hidden="true">
+          <ellipse cx="13" cy="50" rx="9" ry="4" fill="#10201d" stroke="white" stroke-width="2"/>
+          <path d="M13 50V4" stroke="#19261f" stroke-width="5"/>
+          <path d="M13 50V4" stroke="white" stroke-width="2.5"/>
+          <path d="M13 4L42 13L13 23Z" fill="#fb493f" stroke="white" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>
+      </button>
       <div class="tools glass">
         <button id="focus" class="lab" title="Frame the simulated roll">Focus ball</button>
         <button id="top" aria-pressed="false">Top down</button>
@@ -213,31 +221,40 @@
     </aside>
     <aside class="glass lab" id="ballPanel">
       <div class="title"><h1>Roll Lab</h1><button id="reset">Reset</button></div>
-      <select id="preset" aria-label="Starting position">
-        <option>North approach</option><option>North green</option><option>Mid fairway</option><option>South fairway</option><option>Bunker approach</option>
-      </select>
       <div class="actions">
+        <button id="flag" aria-pressed="false" aria-describedby="help">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3M5 3L21 8L5 14Z" fill="#fb493f"/></svg>
+          Set flag
+        </button>
         <button id="place" aria-pressed="false" aria-describedby="help">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="M5 17q7 4 14 0M12 19v3"/></svg>
           Place ball
         </button>
-        <button id="aim" aria-pressed="false" aria-describedby="help">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="1"/></svg>
-          Aim
-        </button>
       </div>
-      <p id="help" aria-live="polite">Drag to explore the course.</p>
+      <p id="help" aria-live="polite">Drag the flag onto the green, then tap to place the ball.</p>
+      <div class="flagStats">
+        <div>To flag<output id="toFlag"></output></div>
+        <div>Predicted miss<output id="miss"></output></div>
+      </div>
+      <button id="play" disabled>▶ &nbsp; Roll ball</button>
+      <div class="shotControls">
+        <button id="autoAim" aria-pressed="true" title="Suggest direction and speed for this flag">Auto aim</button>
+        <button id="aim" aria-pressed="false" aria-describedby="help">Aim manually</button>
+      </div>
       <label for="heading">Direction <output id="bearing"></output></label>
-      <input id="heading" type="range" min="0" max="359" value="10">
+      <input id="heading" type="range" min="0" max="359.9" step=".1" value="10">
       <label for="speed">Launch speed <output id="velocity"></output></label>
-      <input id="speed" type="range" min="0.1" max="15" step="0.1" value="9">
+      <input id="speed" type="range" min="0.1" max="15" step="0.01" value="9">
       <div id="green" hidden>
         <label for="stimp">Green speed <output id="feet"></output></label>
         <input id="stimp" type="range" min="6" max="15" step=".5" value="10">
       </div>
-      <button id="play" disabled>▶ &nbsp; Roll ball</button>
       <div class="pair">Ball surface <output id="surface"></output></div>
       <div id="route" aria-label="Predicted surface sequence"></div>
+      <select id="preset" aria-label="Starting position">
+        <option>North approach</option><option selected>North green</option><option>Mid fairway</option><option>South fairway</option><option>Bunker approach</option>
+        <option hidden disabled>Custom placement</option>
+      </select>
       <details id="terrainOptions"><summary>Terrain settings</summary>
       <select id="layer" aria-label="Terrain layer">
         <option value="mesh" selected>3D mesh</option><option value="photo">Aerial 3D</option>
@@ -272,6 +289,6 @@
     <img id="still" alt="" hidden>
     <div class="actions" id="paging"><button id="previous">← Previous</button><button id="next">Next →</button></div>
   </dialog>
-  <script type="module" src="viewer.mjs?v=2.4"></script>
+  <script type="module" src="viewer.mjs?v=2.5"></script>
 </body>
 </html>
